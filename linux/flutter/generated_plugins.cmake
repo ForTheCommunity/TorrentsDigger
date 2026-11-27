@@ -3,13 +3,13 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  flutter_js
   url_launcher_linux
   webview_all_linux
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   jni
-  rust_lib_torrents_digger
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

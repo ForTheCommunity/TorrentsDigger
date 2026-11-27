@@ -1,4 +1,0 @@
-c:
-	clear; cargo check
-t:
-	clear; cargo test -- --nocapture
