@@ -1,5 +1,9 @@
 # Torrents Digger - Digs Torrents from the Internet.
 
+> **⚠️ Warning: This project is currently undergoing a major refactor and migration..**
+>
+> If you're a developer considering contributing to the project, please join our [Matrix Room](https://matrix.to/#/#forthecommunity_space:matrix.org) to learn more.
+
 ### -> Join [Matrix Room](https://matrix.to/#/#forthecommunity_space:matrix.org)
 
 
