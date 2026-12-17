@@ -15,8 +15,6 @@ class JsExtensionsScreen extends StatefulWidget {
 }
 
 class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
-  final TextEditingController _repoUrlController = TextEditingController();
-
   List<LoadedJsExtension> _installed = [];
   List<JsRepoExtensionItem> _repoItems = [];
   bool _isLoading = true;
@@ -29,26 +27,15 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     _loadData();
   }
 
-  @override
-  void dispose() {
-    _repoUrlController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     bool shouldAutoFetch = false;
     try {
       final loaded = await JsExtensionManager.instance.reloadAll();
-      final savedRepo = await JsExtensionManager.instance.getSavedRepoUrl();
       if (mounted) {
         setState(() {
           _installed = loaded;
-          if (_repoUrlController.text.isEmpty) {
-            _repoUrlController.text = savedRepo;
-          }
-          shouldAutoFetch =
-              _repoItems.isEmpty && _repoUrlController.text.trim().isNotEmpty;
+          shouldAutoFetch = _repoItems.isEmpty;
         });
       }
     } catch (e) {
@@ -131,18 +118,12 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     }
   }
 
-  Future<void> _fetchRepo() async {
-    final url = _repoUrlController.text.trim();
-    if (url.isEmpty) {
-      createSnackBar(
-        message: 'Please enter a repository JSON URL.',
-        duration: 2,
-      );
-      return;
-    }
+  Future<void> _fetchRepo({bool showMessage = false}) async {
     setState(() => _isFetchingRepo = true);
     try {
-      final items = await JsExtensionManager.instance.fetchRepoIndex(url);
+      final items = await JsExtensionManager.instance.fetchRepoIndex(
+        kOfficialExtensionRepoUrl,
+      );
       if (mounted) {
         setState(() => _repoItems = items);
       }
@@ -151,6 +132,8 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
           message: 'Repository returned no extensions.',
           duration: 3,
         );
+      } else if (showMessage) {
+        createSnackBar(message: 'Extensions list refreshed.', duration: 2);
       }
     } catch (e) {
       createSnackBar(message: 'Repo fetch failed: $e', duration: 5);
@@ -202,59 +185,48 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Repository Index (JSON)',
-              style: TextStyle(
-                color: context.appColors.settingsTextColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Load a community index.json for Torrents Digger',
-              style: TextStyle(
-                color: context.appColors.settingsTextColor.withValues(
-                  alpha: 0.65,
-                ),
-                fontSize: 12,
-              ),
-            ),
-            const SizedBox(height: 10),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _repoUrlController,
-                    style: TextStyle(
-                      color: context.appColors.generalTextColor,
-                      fontSize: 13.5,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'https://example.com/extensions/index.json',
-                      hintStyle: TextStyle(
-                        color: context.appColors.generalTextColor.withValues(
-                          alpha: 0.45,
-                        ),
-                      ),
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                    ),
+                Text(
+                  'Available Extensions',
+                  style: TextStyle(
+                    color: context.appColors.settingsTextColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
                   ),
                 ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: _isFetchingRepo ? null : _fetchRepo,
-                  child: _isFetchingRepo
+                IconButton(
+                  tooltip: 'Refresh extensions',
+                  onPressed: _isFetchingRepo
+                      ? null
+                      : () => _fetchRepo(showMessage: true),
+                  icon: _isFetchingRepo
                       ? const SizedBox(
-                          width: 16,
-                          height: 16,
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Fetch'),
+                      : Icon(
+                          Icons.refresh_rounded,
+                          color: context.appColors.settingsIconsColor,
+                        ),
                 ),
               ],
             ),
+            if (_repoItems.isEmpty && !_isFetchingRepo)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No extensions loaded. Tap refresh to retry.',
+                  style: TextStyle(
+                    color: context.appColors.settingsTextColor.withValues(
+                      alpha: 0.65,
+                    ),
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
             if (_repoItems.isNotEmpty) ...[
               const SizedBox(height: 12),
               const Divider(height: 1),
@@ -336,7 +308,7 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
               child: Center(
                 child: Text(
                   'No external extensions installed yet.\n'
-                  'Fetch a repository index above to install extensions.',
+                  'Install extensions from the available list above.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: context.appColors.settingsTextColor.withValues(
