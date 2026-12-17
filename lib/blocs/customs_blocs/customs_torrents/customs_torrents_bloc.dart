@@ -10,15 +10,33 @@ part 'customs_torrents_bloc.freezed.dart';
 
 class CustomsTorrentsBloc
     extends Bloc<CustomsTorrentsEvent, CustomsTorrentsState> {
+  int? _lastSourceIndex;
+  int? _lastListingIndex;
+
   CustomsTorrentsBloc() : super(_Initial()) {
     on<_SearchTorrents>(_loadCustomTorrents);
     on<_Reset>(_resetTorrents);
+  }
+
+  void retryLast() {
+    final sourceIdx = _lastSourceIndex;
+    final listingIdx = _lastListingIndex;
+    if (sourceIdx != null && listingIdx != null) {
+      add(
+        CustomsTorrentsEvent.searchCustomTorrents(
+          selectedSourceIndex: sourceIdx,
+          selectedListingIndex: listingIdx,
+        ),
+      );
+    }
   }
 
   Future<void> _loadCustomTorrents(
     _SearchTorrents event,
     Emitter<CustomsTorrentsState> emit,
   ) async {
+    _lastSourceIndex = event.selectedSourceIndex;
+    _lastListingIndex = event.selectedListingIndex;
     try {
       emit(CustomsTorrentsState.loading());
 
@@ -28,11 +46,14 @@ class CustomsTorrentsBloc
       );
       emit(CustomsTorrentsState.loaded(torrents: torrents));
     } catch (e) {
-      emit(CustomsTorrentsState.error(errorMessage: e.toString()));
-      createSnackBar(
-        message: "Error searching torrents: ${e.toString()}",
-        duration: 5,
-      );
+      final errorStr = e.toString();
+      emit(CustomsTorrentsState.error(errorMessage: errorStr));
+      if (!errorStr.contains('CLOUDFLARE_CHALLENGE:')) {
+        createSnackBar(
+          message: "Error searching torrents: $errorStr",
+          duration: 5,
+        );
+      }
     }
   }
 

@@ -41,7 +41,7 @@ class AppDatabase extends GeneratedDatabase {
   static Future<void> closeCurrent() async {
     if (_instance != null) {
       await _instance!.close();
-      _instance == null;
+      _instance = null;
     }
   }
 

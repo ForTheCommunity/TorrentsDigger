@@ -25,14 +25,12 @@ class FirstRunExtensionsDialog extends StatefulWidget {
 }
 
 class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
-  final TextEditingController _repoUrlController = TextEditingController();
   final Set<String> _selectedKeys = {};
   final Set<String> _installedKeys = {};
 
   List<JsRepoExtensionItem> _items = const [];
   bool _isLoadingIndex = true;
   bool _isInstalling = false;
-  bool _showRepoField = false;
   String? _errorMessage;
   int _installDone = 0;
   int _installTotal = 0;
@@ -44,17 +42,9 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
     _initAndFetch();
   }
 
-  @override
-  void dispose() {
-    _repoUrlController.dispose();
-    super.dispose();
-  }
-
   Future<void> _initAndFetch() async {
-    final repoUrl = await JsExtensionManager.instance.getSavedRepoUrl();
     final existing = await JsExtensionManager.instance.getAllExtensions();
     if (!mounted) return;
-    _repoUrlController.text = repoUrl;
     _installedKeys
       ..clear()
       ..addAll(existing.map((e) => e.key));
@@ -62,20 +52,14 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
   }
 
   Future<void> _fetchIndex() async {
-    final url = _repoUrlController.text.trim();
-    if (url.isEmpty) {
-      setState(() {
-        _isLoadingIndex = false;
-        _errorMessage = 'Repository URL cannot be empty.';
-      });
-      return;
-    }
     setState(() {
       _isLoadingIndex = true;
       _errorMessage = null;
     });
     try {
-      final items = await JsExtensionManager.instance.fetchRepoIndex(url);
+      final items = await JsExtensionManager.instance.fetchRepoIndex(
+        kOfficialExtensionRepoUrl,
+      );
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -214,54 +198,6 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                   fontSize: 13,
                 ),
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: Icon(
-                    _showRepoField ? Icons.expand_less : Icons.tune,
-                    size: 16,
-                  ),
-                  label: Text(
-                    _showRepoField
-                        ? 'Hide Repository URL'
-                        : 'Change Repository Index URL',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  onPressed: _isInstalling
-                      ? null
-                      : () => setState(() => _showRepoField = !_showRepoField),
-                ),
-              ),
-              if (_showRepoField) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _repoUrlController,
-                        enabled: !_isInstalling && !_isLoadingIndex,
-                        style: TextStyle(color: textColor, fontSize: 12.5),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                          labelText: 'Repository index.json URL',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed:
-                          (_isInstalling || _isLoadingIndex) ? null : _fetchIndex,
-                      child: const Text('Fetch'),
-                    ),
-                  ],
-                ),
-              ],
               const SizedBox(height: 10),
               if (_isInstalling) ...[
                 LinearProgressIndicator(

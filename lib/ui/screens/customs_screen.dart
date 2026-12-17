@@ -7,6 +7,7 @@ import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/ui/widgets/cf_solver_dialog.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/dropdown_widget.dart';
 import 'package:torrents_digger/ui/widgets/floating_action_buttons.dart';
@@ -29,6 +30,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
   bool _isSearching = false;
   String _searchQuery = "";
   _CustomsSortOption _sortOption = _CustomsSortOption.none;
+  String? _lastAutoPromptedChallengeUrl;
 
   @override
   void initState() {
@@ -577,7 +579,32 @@ class _CustomsScreenState extends State<CustomsScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  BlocBuilder<CustomsTorrentsBloc, CustomsTorrentsState>(
+                  BlocConsumer<CustomsTorrentsBloc, CustomsTorrentsState>(
+                    listener: (context, state) async {
+                      state.whenOrNull(
+                        initial: () => _lastAutoPromptedChallengeUrl = null,
+                        loaded: (_) => _lastAutoPromptedChallengeUrl = null,
+                      );
+                      final errorMsg = state.whenOrNull(error: (msg) => msg);
+                      if (errorMsg != null &&
+                          errorMsg.contains('CLOUDFLARE_CHALLENGE:')) {
+                        final challengeUrl = errorMsg
+                            .split('CLOUDFLARE_CHALLENGE:')
+                            .last
+                            .trim();
+                        if (_lastAutoPromptedChallengeUrl == challengeUrl) {
+                          return;
+                        }
+                        _lastAutoPromptedChallengeUrl = challengeUrl;
+                        final solved = await CloudflareSolverDialog.show(
+                          context,
+                          challengeUrl,
+                        );
+                        if (solved == true && context.mounted) {
+                          context.read<CustomsTorrentsBloc>().retryLast();
+                        }
+                      }
+                    },
                     builder: (context, state) {
                       return state.when(
                         initial: () => Text(
@@ -591,14 +618,54 @@ class _CustomsScreenState extends State<CustomsScreen> {
                         loading: () =>
                             const Center(child: CircularProgressBarWidget()),
 
-                        error: (errorMessage) => Text(
-                          "Error : $errorMessage",
-                          style: TextStyle(
-                            color: context.appColors.generalTextColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
+                        error: (errorMessage) {
+                          if (errorMessage.contains('CLOUDFLARE_CHALLENGE:')) {
+                            final challengeUrl = errorMessage
+                                .split('CLOUDFLARE_CHALLENGE:')
+                                .last
+                                .trim();
+                            return Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Verification required for this source.',
+                                    style: TextStyle(
+                                      color: context.appColors.generalTextColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ElevatedButton.icon(
+                                    icon: const Icon(Icons.verified_user_outlined, size: 18),
+                                    label: const Text('Verify & Retry'),
+                                    onPressed: () async {
+                                      final solved =
+                                          await CloudflareSolverDialog.show(
+                                            context,
+                                            challengeUrl,
+                                          );
+                                      if (solved == true && context.mounted) {
+                                        context
+                                            .read<CustomsTorrentsBloc>()
+                                            .retryLast();
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          return Text(
+                            "Error : $errorMessage",
+                            style: TextStyle(
+                              color: context.appColors.generalTextColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          );
+                        },
 
                         loaded: (torrentsList) {
                           if (torrentsList.isEmpty) {

@@ -387,7 +387,7 @@ class JsExtensionRuntime {
     final Map<String, dynamic> result;
     try {
       result = await completer.future.timeout(
-        const Duration(seconds: 40),
+        const Duration(seconds: 90),
         onTimeout: () {
           _searchCompleters.remove(taskId);
           unawaited(
@@ -396,10 +396,10 @@ class JsExtensionRuntime {
               action: actionLabel,
               ok: false,
               durationMs: stopwatch.elapsedMilliseconds,
-              error: 'JS extension search timed out after 40s',
+              error: 'JS extension search timed out after 90s',
             ),
           );
-          throw TimeoutException('JS extension search timed out after 40s');
+          throw TimeoutException('JS extension search timed out after 90s');
         },
       );
     } finally {

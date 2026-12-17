@@ -42,6 +42,10 @@ Future<HttpResponseData> sendRequest(
   );
 }
 
+final HttpClient _sharedHttpClient = HttpClient()
+  ..connectionTimeout = const Duration(seconds: 20)
+  ..maxConnectionsPerHost = 12;
+
 Future<HttpResponseData> sendHttpRequest(
   String url, {
   String method = 'GET',
@@ -58,7 +62,7 @@ Future<HttpResponseData> sendHttpRequest(
   final cookie =
       cookieOverride ?? (domain != null ? await getDomainCookie(domain) : null);
 
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  final client = _sharedHttpClient;
 
   try {
     final uri = Uri.parse(url);
@@ -168,7 +172,8 @@ Future<HttpResponseData> sendHttpRequest(
     }
 
     final statusCode = response.statusCode;
-    final cfMitigated = response.headers.value('cf-mitigated') ?? 'none';
+    final cfMitigated = (response.headers.value('cf-mitigated') ?? 'none')
+        .toLowerCase();
 
     final headersMap = <String, String>{};
     response.headers.forEach((name, values) {
@@ -179,10 +184,9 @@ Future<HttpResponseData> sendHttpRequest(
         ? response.redirects.last.location
         : uri;
 
+    final isCfChallenge = cfMitigated.contains('challenge');
     final isChallenged =
-        cfMitigated.contains('challenge') ||
-        statusCode == 403 ||
-        statusCode == 503;
+        isCfChallenge || statusCode == 403 || statusCode == 503;
 
     if (throwOnCloudflare && isChallenged) {
       if (debugEnabled) {
@@ -203,8 +207,13 @@ Future<HttpResponseData> sendHttpRequest(
           responseBody: challengeBody,
           error: 'CLOUDFLARE_CHALLENGE:$url',
         );
+      } else {
+        await response.drain<void>().catchError((_) {});
       }
-      if (domain != null) {
+      // Only clear saved cookies on an explicit Cloudflare challenge so a
+      // transient 403/503 rate-limit on a parallel detail request doesn't
+      // wipe a valid cookie for the whole domain.
+      if (domain != null && isCfChallenge) {
         await clearDomainCookie(domain);
       }
       throw Exception('CLOUDFLARE_CHALLENGE:$url');
@@ -233,8 +242,8 @@ Future<HttpResponseData> sendHttpRequest(
       finalUri: finalUri,
       headers: headersMap,
     );
-  } finally {
-    client.close(force: false);
+  } catch (e) {
+    rethrow;
   }
 }
 

@@ -21,22 +21,26 @@ class CloudflareSolverDialog extends StatefulWidget {
     if (_isShowing) return null;
     _isShowing = true;
     try {
-      return await Navigator.of(context, rootNavigator: true).push<bool>(
-        MaterialPageRoute<bool>(
-          fullscreenDialog: true,
-          builder: (routeContext) => Scaffold(
-            backgroundColor: Colors.transparent,
-            body: SafeArea(
-              child: CloudflareSolverDialog(
-                challengeUrl: challengeUrl,
-                onSolved: () {
-                  // Challenge solved, dismiss verification route
-                  if (Navigator.of(routeContext).canPop()) {
-                    Navigator.of(routeContext).pop(true);
-                  }
-                },
-              ),
-            ),
+      return await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: true,
+        enableDrag: false,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => Container(
+          height: MediaQuery.of(sheetContext).size.height * 0.85,
+          decoration: BoxDecoration(
+            color: sheetContext.appColors.scaffoldColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: CloudflareSolverDialog(
+            challengeUrl: challengeUrl,
+            onSolved: () {
+              // Challenge solved, dismiss modal bottom sheet
+              if (Navigator.of(sheetContext).canPop()) {
+                Navigator.of(sheetContext).pop(true);
+              }
+            },
           ),
         ),
       );
@@ -285,17 +289,28 @@ class _CloudflareSolverDialogState extends State<CloudflareSolverDialog> {
       // Manual Done tapped
       final cookieMap = await _extractCookies();
 
-      if (cookieMap.isEmpty || !cookieMap.containsKey('cf_clearance')) {
+      String? title;
+      try {
+        title = await _controller?.getTitle();
+      } catch (_) {}
+      final lowerTitle = (title ?? '').toLowerCase();
+      final isStillChallenging =
+          lowerTitle.contains('just a moment') ||
+          lowerTitle.contains('attention required') ||
+          lowerTitle.contains('checking your browser') ||
+          lowerTitle == 'searching...';
+
+      if (cookieMap.isEmpty || isStillChallenging) {
         createSnackBar(
           message:
-              'No clearance cookie found yet. Please complete the verification checkbox first.',
+              'Verification does not appear complete yet. Please wait for the page to finish loading.',
           duration: 3,
         );
         if (mounted) {
           setState(() {
             _isSaving = false;
             _statusText =
-                'No clearance cookie found yet. Please complete verification first.';
+                'Verification does not appear complete yet. Please complete it first.';
           });
         }
         return;
