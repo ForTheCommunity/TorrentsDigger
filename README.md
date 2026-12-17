@@ -166,3 +166,33 @@ See [Contribution Guide](https://gitlab.com/ForTheCommunity/torrentsdigger/-/blo
 
 3. [ ⧼ Nia Ward ⧽ ](https://gitlab.com/Nia_Ward) &nbsp;&nbsp;&nbsp; ｢ Contributor ｣ :
 - [Added Russian Metadata Translation for F-droid.](https://gitlab.com/ForTheCommunity/torrentsdigger/-/merge_requests/1)
+
+---
+
+## Acknowledgements
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://about.gitlab.com/solutions/open-source/">
+        <img src="https://img.shields.io/badge/GitLab-Ultimate%20for%20OSS-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab for Open Source" />
+      </a>
+      <br /><br />
+      Thank you to <b><a href="https://about.gitlab.com/">GitLab</a></b> for generously providing the <b><a href="https://gitlab.com/ForTheCommunity">ForTheCommunity</a></b> organization with a free <b>GitLab Ultimate</b> subscription through the <a href="https://about.gitlab.com/solutions/open-source/">GitLab for Open Source</a> program.
+    </td>
+  </tr>
+</table>
+
+<br />
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/ybsa">
+        <img src="https://img.shields.io/badge/Community-Sponsor-2EA043?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Community Sponsor" />
+      </a>
+      <br /><br />
+      Special thanks to <b><a href="https://github.com/ybsa">⧼ Wind Xebec ⧽</a></b> for funding the AI assistant subscription used to assist with development of this project.
+    </td>
+  </tr>
+</table>
