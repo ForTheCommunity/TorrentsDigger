@@ -6,6 +6,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:torrents_digger/js_extensions/js_prelude.dart';
 import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/network/http_client.dart';
+import 'package:torrents_digger/services/developer_debug_logger.dart';
 import 'package:torrents_digger/sources/info_hash.dart';
 
 class JsExtensionMetadata {
@@ -71,6 +72,7 @@ class JsExtensionRuntime {
   int _nextNodeId = 1;
   int _nextTaskId = 1;
   bool _disposed = false;
+  String _sourceKey = 'extension';
 
   JsExtensionRuntime() {
     _runtime = getJavascriptRuntime(xhr: false);
@@ -302,6 +304,7 @@ class JsExtensionRuntime {
     if (key.isEmpty) {
       throw Exception('Extension "key" cannot be empty.');
     }
+    _sourceKey = key;
 
     List<String> toStringList(dynamic v) {
       if (v is! List) return const [];
@@ -335,7 +338,12 @@ class JsExtensionRuntime {
     final taskId = _nextTaskId++;
     final callJs =
         '__tdRunSearch($taskId, ${jsonEncode(query)}, $categoryIndex, $filterIndex, $sortingIndex, $sortingOrderIndex, ${page ?? 'null'});';
-    return _runJsSearchTask(taskId, callJs, page: page);
+    return _runJsSearchTask(
+      taskId,
+      callJs,
+      actionLabel: 'search("$query", page=${page ?? 'null'})',
+      page: page,
+    );
   }
 
   Future<(List<Torrent>, Pagination)> searchCustom({
@@ -344,14 +352,21 @@ class JsExtensionRuntime {
   }) async {
     final taskId = _nextTaskId++;
     final callJs = '__tdRunCustomSearch($taskId, $listingIndex, ${page ?? 'null'});';
-    return _runJsSearchTask(taskId, callJs, page: page);
+    return _runJsSearchTask(
+      taskId,
+      callJs,
+      actionLabel: 'searchCustom($listingIndex, page=${page ?? 'null'})',
+      page: page,
+    );
   }
 
   Future<(List<Torrent>, Pagination)> _runJsSearchTask(
     int taskId,
     String callJs, {
+    required String actionLabel,
     int? page,
   }) async {
+    final stopwatch = Stopwatch()..start();
     final completer = Completer<Map<String, dynamic>>();
     _searchCompleters[taskId] = completer;
 
@@ -375,6 +390,15 @@ class JsExtensionRuntime {
         const Duration(seconds: 40),
         onTimeout: () {
           _searchCompleters.remove(taskId);
+          unawaited(
+            DeveloperDebugLogger.instance.logExtension(
+              sourceKey: _sourceKey,
+              action: actionLabel,
+              ok: false,
+              durationMs: stopwatch.elapsedMilliseconds,
+              error: 'JS extension search timed out after 40s',
+            ),
+          );
           throw TimeoutException('JS extension search timed out after 40s');
         },
       );
@@ -384,6 +408,15 @@ class JsExtensionRuntime {
 
     if (result['ok'] != true) {
       final err = result['error']?.toString() ?? 'Unknown JS extension error';
+      unawaited(
+        DeveloperDebugLogger.instance.logExtension(
+          sourceKey: _sourceKey,
+          action: actionLabel,
+          ok: false,
+          durationMs: stopwatch.elapsedMilliseconds,
+          error: err,
+        ),
+      );
       // Preserve CLOUDFLARE_CHALLENGE marker cleanly so TorrentBloc opens the solver
       if (err.contains('CLOUDFLARE_CHALLENGE:')) {
         final challengeUrl = err.split('CLOUDFLARE_CHALLENGE:').last.trim();
@@ -440,6 +473,16 @@ class JsExtensionRuntime {
       previousPage: prevPage,
       currentPage: currPage ?? page,
       nextPage: nextPage,
+    );
+
+    unawaited(
+      DeveloperDebugLogger.instance.logExtension(
+        sourceKey: _sourceKey,
+        action: actionLabel,
+        ok: true,
+        durationMs: stopwatch.elapsedMilliseconds,
+        torrentCount: torrents.length,
+      ),
     );
 
     return (torrents, pagination);

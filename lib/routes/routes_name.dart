@@ -13,4 +13,5 @@ class RoutesName {
   static const String sourceWebViewScreen = "source_webview_screen";
   static const String sourcesSettingsScreen = "sources_settings_screen";
   static const String jsExtensionsScreen = "js_extensions_screen";
+  static const String developerDebugScreen = "developer_debug_screen";
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:torrents_digger/database/get_settings_data.dart';
+import 'package:torrents_digger/services/developer_debug_logger.dart';
 
 class HttpResponseData {
   final int statusCode;
@@ -50,6 +51,8 @@ Future<HttpResponseData> sendHttpRequest(
   String? cookieOverride,
   bool throwOnCloudflare = true,
 }) async {
+  final debugEnabled = await getDeveloperMode();
+  final stopwatch = Stopwatch()..start();
   final userAgent = userAgentOverride ?? await getAppUserAgent();
   final domain = extractDomain(url);
   final cookie =
@@ -132,11 +135,28 @@ Future<HttpResponseData> sendHttpRequest(
       request.add(bodyBytes);
     }
 
+    final reqHeadersMap = <String, String>{};
+    if (debugEnabled) {
+      request.headers.forEach((name, values) {
+        reqHeadersMap[name.toLowerCase()] = values.join(', ');
+      });
+    }
+
     final HttpClientResponse response;
     try {
       response = await request.close().timeout(const Duration(seconds: 25));
     } catch (err) {
       final errStr = err.toString();
+      if (debugEnabled) {
+        await DeveloperDebugLogger.instance.logHttp(
+          method: upperMethod,
+          url: url,
+          durationMs: stopwatch.elapsedMilliseconds,
+          requestHeaders: reqHeadersMap,
+          requestBody: body,
+          error: errStr,
+        );
+      }
       if (throwOnCloudflare &&
           (errStr.contains('403') || errStr.contains('503'))) {
         if (domain != null) {
@@ -150,12 +170,40 @@ Future<HttpResponseData> sendHttpRequest(
     final statusCode = response.statusCode;
     final cfMitigated = response.headers.value('cf-mitigated') ?? 'none';
 
+    final headersMap = <String, String>{};
+    response.headers.forEach((name, values) {
+      headersMap[name.toLowerCase()] = values.join(', ');
+    });
+
+    final finalUri = response.redirects.isNotEmpty
+        ? response.redirects.last.location
+        : uri;
+
     final isChallenged =
         cfMitigated.contains('challenge') ||
         statusCode == 403 ||
         statusCode == 503;
 
     if (throwOnCloudflare && isChallenged) {
+      if (debugEnabled) {
+        String? challengeBody;
+        try {
+          final bytes = await consolidateHttpClientResponseBytes(response);
+          challengeBody = utf8.decode(bytes, allowMalformed: true);
+        } catch (_) {}
+        await DeveloperDebugLogger.instance.logHttp(
+          method: upperMethod,
+          url: url,
+          finalUrl: finalUri.toString(),
+          statusCode: statusCode,
+          durationMs: stopwatch.elapsedMilliseconds,
+          requestHeaders: reqHeadersMap,
+          responseHeaders: headersMap,
+          requestBody: body,
+          responseBody: challengeBody,
+          error: 'CLOUDFLARE_CHALLENGE:$url',
+        );
+      }
       if (domain != null) {
         await clearDomainCookie(domain);
       }
@@ -165,14 +213,19 @@ Future<HttpResponseData> sendHttpRequest(
     final bytes = await consolidateHttpClientResponseBytes(response);
     final respBody = utf8.decode(bytes, allowMalformed: true);
 
-    final headersMap = <String, String>{};
-    response.headers.forEach((name, values) {
-      headersMap[name.toLowerCase()] = values.join(', ');
-    });
-
-    final finalUri = response.redirects.isNotEmpty
-        ? response.redirects.last.location
-        : uri;
+    if (debugEnabled) {
+      await DeveloperDebugLogger.instance.logHttp(
+        method: upperMethod,
+        url: url,
+        finalUrl: finalUri.toString(),
+        statusCode: statusCode,
+        durationMs: stopwatch.elapsedMilliseconds,
+        requestHeaders: reqHeadersMap,
+        responseHeaders: headersMap,
+        requestBody: body,
+        responseBody: respBody,
+      );
+    }
 
     return HttpResponseData(
       statusCode: statusCode,

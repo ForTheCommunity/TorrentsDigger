@@ -9,15 +9,18 @@ const String kDatabaseName = 'torrents_digger.database';
 const String kTrackersListsDir = 'trackers';
 const String kHydrationDir = 'hydration';
 const String kExtensionsDir = 'extensions';
+const String kDeveloperDebugDir = 'developer_debug';
 const String kActiveTrackersListKey = 'active_trackers_list';
 
 String? _appRootDirPath;
 String? _trackersDirPath;
 String? _extensionsDirPath;
+String? _developerDebugDirPath;
 
 String? get appRootDirPath => _appRootDirPath;
 String? get trackersDirPath => _trackersDirPath;
 String? get extensionsDirPath => _extensionsDirPath;
+String? get developerDebugDirPath => _developerDebugDirPath;
 
 Future<Directory> resolvePlatformSpecificDir() async {
   Directory platformSpecificAppDataDir;
@@ -70,6 +73,7 @@ Future<void> initializeTorrentsDiggerDatabase({
   _appRootDirPath = dataDirPath;
   _trackersDirPath = trackersDir;
   _extensionsDirPath = extensionsDir;
+  _developerDebugDirPath = p.join(dataDirPath, kDeveloperDebugDir);
 
   final dbFile = File(p.join(dataDirPath, kDatabaseName));
   await AppDatabase.initialize(dbFile);

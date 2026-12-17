@@ -223,3 +223,18 @@ Future<bool> getAutoUpdateExtensions() async {
   }
   return val == "true" || val == "1";
 }
+
+Future<void> setDeveloperMode(bool value) async {
+  await insertOrUpdateKv(
+    key: "developer_mode",
+    value: value ? "true" : "false",
+  );
+}
+
+Future<bool> getDeveloperMode() async {
+  final val = await getASettingsKv(key: "developer_mode");
+  if (val == null || val.trim().isEmpty) {
+    return false;
+  }
+  return val == "true" || val == "1";
+}

@@ -4,6 +4,7 @@ import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/get_settings_data.dart';
 import 'package:torrents_digger/network/trackers.dart';
+import 'package:torrents_digger/routes/routes_name.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 enum TrackerUpdateChoice { activeOnly, allLists }
@@ -19,6 +20,7 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
   bool _useInAppBrowser = true;
   bool _checkUpdatesOnStartup = true;
   bool _autoUpdateExtensions = true;
+  bool _developerMode = false;
   bool _isLoading = true;
   bool _isUpdatingTrackers = false;
 
@@ -32,11 +34,13 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
     final val = await getUseInAppBrowser();
     final autoUpdateVal = await getAutoCheckUpdates();
     final autoUpdateExtVal = await getAutoUpdateExtensions();
+    final devModeVal = await getDeveloperMode();
     if (mounted) {
       setState(() {
         _useInAppBrowser = val;
         _checkUpdatesOnStartup = autoUpdateVal;
         _autoUpdateExtensions = autoUpdateExtVal;
+        _developerMode = devModeVal;
         _isLoading = false;
       });
     }
@@ -61,6 +65,13 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
       _autoUpdateExtensions = value;
     });
     await setAutoUpdateExtensions(value);
+  }
+
+  Future<void> _toggleDeveloperMode(bool value) async {
+    setState(() {
+      _developerMode = value;
+    });
+    await setDeveloperMode(value);
   }
 
   Future<void> _handleUpdateTrackers() async {
@@ -559,6 +570,57 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
               }
             },
           ),
+          const Divider(),
+          SwitchListTile(
+            secondary: Icon(
+              Icons.bug_report_outlined,
+              color: context.appColors.settingsIconsColor,
+            ),
+            title: Text(
+              'Developer Mode',
+              style: TextStyle(color: context.appColors.settingsTextColor),
+            ),
+            subtitle: Text(
+              'Save HTTP requests, responses (HTML/CSS/JS/JSON), and extension logs to developer_debug/ for debugging.',
+              style: TextStyle(
+                color: context.appColors.settingsTextColor,
+                fontSize: 12,
+              ),
+            ),
+            inactiveTrackColor:
+                context.appColors.settingsSwitchListTileInactiveTrackColor,
+            inactiveThumbColor:
+                context.appColors.settingsSwitchListTileInactiveThumbColor,
+            activeThumbColor:
+                context.appColors.settingsSwitchListTileActiveThumbColor,
+            value: _developerMode,
+            onChanged: _isLoading ? null : _toggleDeveloperMode,
+          ),
+          if (_developerMode)
+            ListTile(
+              leading: Icon(
+                Icons.article_outlined,
+                color: context.appColors.settingsIconsColor,
+              ),
+              title: Text(
+                'Developer Debug Logs',
+                style: TextStyle(color: context.appColors.settingsTextColor),
+              ),
+              subtitle: Text(
+                'Inspect or clear captured HTML/CSS/JS/JSON responses and extension logs.',
+                style: TextStyle(
+                  color: context.appColors.settingsTextColor,
+                  fontSize: 12,
+                ),
+              ),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: context.appColors.settingsIconsColor,
+              ),
+              onTap: () {
+                Navigator.pushNamed(context, RoutesName.developerDebugScreen);
+              },
+            ),
         ],
       ),
     );
