@@ -62,23 +62,6 @@ Future<String> getActiveDefaultTrackersList() async {
   return val;
 }
 
-Future<String?> getActiveCustomDnsResolver() async {
-  final val = await getASettingsKv(key: kCustomDnsResolverKey);
-  if (val == null) {
-    await insertOrUpdateKv(key: kCustomDnsResolverKey, value: '0');
-    return '0';
-  }
-  return val;
-}
-
-Future<BigInt> setActiveCustomDnsResolver({required int index}) async {
-  final res = await insertOrUpdateKv(
-    key: kCustomDnsResolverKey,
-    value: index.toString(),
-  );
-  return BigInt.tryParse(res) ?? BigInt.one;
-}
-
 Future<String?> getAppRootDir() async {
   String? appRootDirPath = await getASettingsKv(key: kPlatformSpecificDirKey);
   return appRootDirPath;

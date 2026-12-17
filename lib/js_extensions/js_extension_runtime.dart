@@ -63,7 +63,7 @@ class JsExtensionMetadata {
 }
 
 /// Executes a JS extension script in an isolated `flutter_js` QuickJS/JSCore runtime
-/// bridged to Torrents Digger's HTTP/DNS/Proxy/Cloudflare network stack and `package:html`.
+/// bridged to Torrents Digger's HTTP/Cloudflare network stack and `package:html`.
 class JsExtensionRuntime {
   late final JavascriptRuntime _runtime;
   final Map<int, dom.Node> _domNodes = {};

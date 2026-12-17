@@ -12,7 +12,6 @@ const String kHydrationDir = 'hydration';
 const String kExtensionsDir = 'extensions';
 const String kPlatformSpecificDirKey = 'app_root_dir';
 const String kActiveTrackersListKey = 'active_trackers_list';
-const String kCustomDnsResolverKey = 'custom_dns_resolver';
 
 String? _trackersDirPath;
 String? _extensionsDirPath;

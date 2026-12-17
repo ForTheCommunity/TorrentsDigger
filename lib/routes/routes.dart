@@ -4,11 +4,9 @@ import 'package:torrents_digger/ui/screens/additional_settings.dart';
 import 'package:torrents_digger/ui/screens/bookmarks_screen.dart';
 import 'package:torrents_digger/ui/screens/bookmarks_stats_screen.dart';
 import 'package:torrents_digger/ui/screens/contribute_screen.dart';
-import 'package:torrents_digger/ui/screens/custom_dns_screen.dart';
 import 'package:torrents_digger/ui/screens/customs_screen.dart';
 import 'package:torrents_digger/ui/screens/database_screen.dart';
 import 'package:torrents_digger/ui/screens/default_trackers_screen.dart';
-import 'package:torrents_digger/ui/screens/proxy_setting_screen.dart';
 import 'package:torrents_digger/ui/screens/settings_screen.dart';
 import 'package:torrents_digger/ui/screens/sources_settings_screen.dart';
 import 'package:torrents_digger/ui/screens/js_extensions_screen.dart';
@@ -25,11 +23,6 @@ class Routes {
 
       case RoutesName.settingsScreen:
         return MaterialPageRoute(builder: (context) => const SettingsScreen());
-
-      case RoutesName.proxySettingScreen:
-        return MaterialPageRoute(
-          builder: (context) => const ProxySettingScreen(),
-        );
 
       case RoutesName.bookmarksScreen:
         return MaterialPageRoute(builder: (context) => const BookmarksScreen());
@@ -67,9 +60,6 @@ class Routes {
         return MaterialPageRoute(
           builder: (context) => const JsExtensionsScreen(),
         );
-
-      case RoutesName.customDNSScreen:
-        return MaterialPageRoute(builder: (context) => const CustomDnsScreen());
 
       case RoutesName.bookmarkStatsScreen:
         return MaterialPageRoute(

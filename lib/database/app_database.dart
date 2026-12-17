@@ -128,18 +128,6 @@ class AppDatabase extends GeneratedDatabase {
       ''');
 
       await customStatement('''
-        CREATE TABLE IF NOT EXISTS proxy_table (
-          id INTEGER PRIMARY KEY,
-          proxy_name VARCHAR(255) NOT NULL,
-          proxy_type VARCHAR(255) NOT NULL,
-          proxy_server_ip VARCHAR(255) NOT NULL,
-          proxy_server_port VARCHAR(255) NOT NULL,
-          proxy_username VARCHAR(255),
-          proxy_password VARCHAR(255)
-        );
-      ''');
-
-      await customStatement('''
         CREATE TABLE IF NOT EXISTS settings_kvs (
           key TEXT PRIMARY KEY,
           value TEXT
@@ -160,12 +148,6 @@ class AppDatabase extends GeneratedDatabase {
           'ALTER TABLE bookmarked_torrents ADD COLUMN source_url TEXT;',
         );
       }
-    }
-
-    if (from < 3 && to >= 3) {
-      await customStatement('''
-        INSERT OR IGNORE INTO settings_kvs (key, value) VALUES ('custom_dns_resolver', '0');
-      ''');
     }
 
     if (from < 4 && to >= 4) {
@@ -210,8 +192,13 @@ class AppDatabase extends GeneratedDatabase {
     }
 
     if (from < 6 && to >= 6) {
-      // JS extensions are stored as files under the `extensions/` directory.
+      // JS extensions are stored as files under the `extensions/` directory;
+      // in-app proxy and custom DNS were removed.
       await customStatement('DROP TABLE IF EXISTS js_extensions;');
+      await customStatement('DROP TABLE IF EXISTS proxy_table;');
+      await customStatement(
+        "DELETE FROM settings_kvs WHERE key = 'custom_dns_resolver';",
+      );
     }
   }
 }

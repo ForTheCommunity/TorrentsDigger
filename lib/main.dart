@@ -8,11 +8,9 @@ import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmarks_stats_bloc/bookmarks_stats_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/category_bloc/category_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
-import 'package:torrents_digger/blocs/custom_dns_bloc/custom_dns_bloc.dart';
 import 'package:torrents_digger/blocs/customs_blocs/customs_dropdown_bloc/customs_bloc.dart';
 import 'package:torrents_digger/blocs/customs_blocs/customs_torrents/customs_torrents_bloc.dart';
 import 'package:torrents_digger/blocs/default_trackers_bloc/default_trackers_bloc.dart';
-import 'package:torrents_digger/blocs/proxy_settings_bloc/proxy_settings_bloc.dart';
 import 'package:torrents_digger/blocs/pagination_bloc/pagination_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/blocs/themes_bloc/themes_bloc.dart';
@@ -64,9 +62,6 @@ class MyApp extends StatelessWidget {
               BookmarkedIhBloc()..add(BookmarkedIhEvent.loadInfoHashes()),
         ),
         BlocProvider(
-          create: (_) => ProxySettingsBloc()..add(LoadProxyDetailsEvent()),
-        ),
-        BlocProvider(
           create: (_) =>
               DefaultTrackersBloc()
                 ..add(DefaultTrackersEvent.loadTrackersList()),
@@ -78,9 +73,6 @@ class MyApp extends StatelessWidget {
         BlocProvider(
           lazy: false,
           create: (_) => ThemesBloc()..add(ThemesEvent.loadTheme()),
-        ),
-        BlocProvider(
-          create: (_) => CustomDnsBloc()..add(CustomDnsEvent.loadCustomDNS()),
         ),
         BlocProvider(create: (_) => CategoryBloc()),
         BlocProvider(create: (_) => BookmarksStatsBloc()),

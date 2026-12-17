@@ -27,15 +27,6 @@
 
 * **Multiple Themes** – Personalize the application's appearance with a variety of built-in themes.
 
-* **Proxy Support** – Route traffic through proxies for enhanced privacy and accessibility.
-
-  Supported protocols:
-
-  * HTTP
-  * HTTPS
-  * SOCKS4
-  * SOCKS5
-
 * **Database Import & Export** – Back up and restore application data, including bookmarks and settings.
 
 * **Cross-Platform Support** – Available on:
@@ -43,6 +34,8 @@
   * Android
   * Windows
   * Linux
+
+> **Note on Privacy & Blocked Sites:** Torrents Digger does not include built-in proxy or custom DNS settings. Use your operating system's Private DNS or a VPN so that all traffic (including WebView and your external torrent client) is covered consistently.
 
 
 ## --> Screenshots

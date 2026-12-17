@@ -122,44 +122,6 @@ class SettingsScreen extends StatelessWidget {
                         );
                       },
                     ),
-
-                    ListTile(
-                      leading: Icon(
-                        color: context.appColors.settingsIconsColor,
-                        Icons.settings_ethernet,
-                      ),
-                      title: Text(
-                        'DNS',
-                        style: TextStyle(
-                          color: context.appColors.settingsTextColor,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.pushNamed(
-                          context,
-                          RoutesName.customDNSScreen,
-                        );
-                      },
-                    ),
-
-                    ListTile(
-                      leading: Icon(
-                        color: context.appColors.settingsIconsColor,
-                        Icons.network_ping,
-                      ),
-                      title: Text(
-                        'Proxy',
-                        style: TextStyle(
-                          color: context.appColors.settingsTextColor,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.pushNamed(
-                          context,
-                          RoutesName.proxySettingScreen,
-                        );
-                      },
-                    ),
                     ListTile(
                       leading: Icon(
                         Icons.settings_suggest_outlined,

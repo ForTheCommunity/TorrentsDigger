@@ -360,7 +360,7 @@ class ExampleTorrentSource extends TorrentSource {
     const currentPage = page || 1;
     const url = `https://example.com/search?q=${encodeURIComponent(query)}&page=${currentPage}`;
 
-    // Network.get automatically uses Torrents Digger's Proxy, Custom DNS & Cloudflare cookies
+    // Network.get automatically uses Torrents Digger's Cloudflare cookies
     const res = await Network.get(url);
     const doc = HtmlDocument.parse(res.body);
 
