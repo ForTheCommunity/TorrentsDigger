@@ -47,8 +47,8 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
           if (_repoUrlController.text.isEmpty) {
             _repoUrlController.text = savedRepo;
           }
-          shouldAutoFetch = _repoItems.isEmpty &&
-              _repoUrlController.text.trim().isNotEmpty;
+          shouldAutoFetch =
+              _repoItems.isEmpty && _repoUrlController.text.trim().isNotEmpty;
         });
       }
     } catch (e) {
@@ -65,12 +65,13 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
 
   void _refreshSourcesBloc() {
     if (mounted) {
+      setState(() => _installed = JsExtensionManager.instance.loadedExtensions);
       context.read<SourceBloc>().add(LoadSources());
       context.read<CustomsBloc>().add(const CustomsEvent.loadCustoms());
     }
   }
 
-  Future<void> _installFromUrl(String url, {required String busyKey}) async {
+  Future<void> _installRepoExtension(String url, {required String busyKey}) async {
     final trimmed = url.trim();
     if (trimmed.isEmpty) {
       createSnackBar(message: 'Please enter a .js extension URL.', duration: 2);
@@ -78,11 +79,13 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     }
     setState(() => _busyKey = busyKey);
     try {
-      final installed = await JsExtensionManager.instance.installFromUrl(trimmed);
+      final installed = await JsExtensionManager.instance.installFromUrl(
+        trimmed,
+      );
       _refreshSourcesBloc();
-      await _loadData();
       createSnackBar(
-        message: 'Installed "${installed.metadata.name}" v${installed.metadata.version}',
+        message:
+            'Installed "${installed.metadata.name}" v${installed.metadata.version}',
         duration: 3,
       );
     } catch (e) {
@@ -99,9 +102,9 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     try {
       final updated = await JsExtensionManager.instance.updateExtension(key);
       _refreshSourcesBloc();
-      await _loadData();
       createSnackBar(
-        message: 'Updated "${updated.metadata.name}" to v${updated.metadata.version}',
+        message:
+            'Updated "${updated.metadata.name}" to v${updated.metadata.version}',
         duration: 3,
       );
     } catch (e) {
@@ -118,11 +121,7 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     try {
       await JsExtensionManager.instance.uninstall(ext.record.key);
       _refreshSourcesBloc();
-      await _loadData();
-      createSnackBar(
-        message: 'Removed "${ext.metadata.name}"',
-        duration: 2,
-      );
+      createSnackBar(message: 'Removed "${ext.metadata.name}"', duration: 2);
     } catch (e) {
       createSnackBar(message: 'Uninstall failed: $e', duration: 4);
     } finally {
@@ -135,7 +134,10 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
   Future<void> _fetchRepo() async {
     final url = _repoUrlController.text.trim();
     if (url.isEmpty) {
-      createSnackBar(message: 'Please enter a repository JSON URL.', duration: 2);
+      createSnackBar(
+        message: 'Please enter a repository JSON URL.',
+        duration: 2,
+      );
       return;
     }
     setState(() => _isFetchingRepo = true);
@@ -145,7 +147,10 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
         setState(() => _repoItems = items);
       }
       if (items.isEmpty) {
-        createSnackBar(message: 'Repository returned no extensions.', duration: 3);
+        createSnackBar(
+          message: 'Repository returned no extensions.',
+          duration: 3,
+        );
       }
     } catch (e) {
       createSnackBar(message: 'Repo fetch failed: $e', duration: 5);
@@ -162,7 +167,7 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
       backgroundColor: context.appColors.scaffoldColor,
       appBar: AppBar(
         title: Text(
-          'JS Extensions',
+          'Extensions',
           style: TextStyle(color: context.appColors.appBarTextColor),
         ),
         leading: IconButton(
@@ -187,8 +192,35 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     );
   }
 
+  bool _isVersionNewer(String remote, String local) {
+    List<int>? parse(String raw) {
+      final cleaned = raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
+      final core = cleaned.split('-').first;
+      if (core.isEmpty) return null;
+      final nums = <int>[];
+      for (final part in core.split(RegExp(r'[.+]'))) {
+        final n = int.tryParse(part);
+        if (n == null) return null;
+        nums.add(n);
+      }
+      return nums;
+    }
+
+    final r = parse(remote);
+    final l = parse(local);
+    if (r == null || l == null) return false;
+
+    final maxLen = r.length > l.length ? r.length : l.length;
+    for (int i = 0; i < maxLen; i++) {
+      final rv = i < r.length ? r[i] : 0;
+      final lv = i < l.length ? l[i] : 0;
+      if (rv != lv) return rv > lv;
+    }
+    return false;
+  }
+
   Widget _buildRepoCard(BuildContext context) {
-    final installedKeys = _installed.map((e) => e.record.key).toSet();
+    final installedByKey = {for (final e in _installed) e.record.key: e};
 
     return Card(
       color: context.appColors.cardColor,
@@ -209,7 +241,9 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
             Text(
               'Load a community index.json for Torrents Digger',
               style: TextStyle(
-                color: context.appColors.settingsTextColor.withValues(alpha: 0.65),
+                color: context.appColors.settingsTextColor.withValues(
+                  alpha: 0.65,
+                ),
                 fontSize: 12,
               ),
             ),
@@ -226,8 +260,9 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                     decoration: InputDecoration(
                       hintText: 'https://example.com/extensions/index.json',
                       hintStyle: TextStyle(
-                        color: context.appColors.generalTextColor
-                            .withValues(alpha: 0.45),
+                        color: context.appColors.generalTextColor.withValues(
+                          alpha: 0.45,
+                        ),
                       ),
                       isDense: true,
                       border: const OutlineInputBorder(),
@@ -252,7 +287,12 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
               const Divider(height: 1),
               const SizedBox(height: 8),
               ..._repoItems.map((item) {
-                final isInstalled = installedKeys.contains(item.key);
+                final installed = installedByKey[item.key];
+                final isInstalled = installed != null;
+                final hasUpdate =
+                    installed != null &&
+                    _isVersionNewer(item.version, installed.metadata.version);
+                final isUpToDate = isInstalled && !hasUpdate;
                 final isBusy = _busyKey == item.key;
                 return ListTile(
                   dense: true,
@@ -264,7 +304,8 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  subtitle: item.description != null && item.description!.isNotEmpty
+                  subtitle:
+                      item.description != null && item.description!.isNotEmpty
                       ? Text(
                           item.description!,
                           style: TextStyle(
@@ -275,16 +316,20 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                         )
                       : null,
                   trailing: ElevatedButton(
-                    onPressed: isBusy
+                    onPressed: (isBusy || isUpToDate)
                         ? null
-                        : () => _installFromUrl(item.url, busyKey: item.key),
+                        : () => _installRepoExtension(item.url, busyKey: item.key),
                     child: isBusy
                         ? const SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(isInstalled ? 'Reinstall / Update' : 'Install'),
+                        : Text(
+                            hasUpdate
+                                ? 'Update'
+                                : (isInstalled ? 'Installed' : 'Install'),
+                          ),
                   ),
                 );
               }),
@@ -296,11 +341,13 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
   }
 
   Widget _buildInstalledSection(BuildContext context) {
+    final repoByKey = {for (final item in _repoItems) item.key: item};
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Installed JS Extensions (${_installed.length})',
+          'Installed Extensions (${_installed.length})',
           style: TextStyle(
             color: context.appColors.settingsTextColor,
             fontWeight: FontWeight.bold,
@@ -315,12 +362,13 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
               padding: const EdgeInsets.all(20),
               child: Center(
                 child: Text(
-                  'No external JS extensions installed yet.\n'
+                  'No external extensions installed yet.\n'
                   'Fetch a repository index above to install extensions.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: context.appColors.settingsTextColor
-                        .withValues(alpha: 0.7),
+                    color: context.appColors.settingsTextColor.withValues(
+                      alpha: 0.7,
+                    ),
                   ),
                 ),
               ),
@@ -330,7 +378,12 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
           ..._installed.map((ext) {
             final isBusy = _busyKey == ext.record.key;
             final hasRemote =
-                ext.record.sourceUrl != null && ext.record.sourceUrl!.isNotEmpty;
+                ext.record.sourceUrl != null &&
+                ext.record.sourceUrl!.isNotEmpty;
+            final repoItem = repoByKey[ext.record.key];
+            final hasUpdate =
+                repoItem != null &&
+                _isVersionNewer(repoItem.version, ext.metadata.version);
             return Card(
               color: context.appColors.cardColor,
               margin: const EdgeInsets.only(bottom: 10),
@@ -383,8 +436,9 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                       'Key: ${ext.record.key}'
                       '${ext.metadata.author.isNotEmpty ? ' • Author: ${ext.metadata.author}' : ''}',
                       style: TextStyle(
-                        color: context.appColors.settingsTextColor
-                            .withValues(alpha: 0.65),
+                        color: context.appColors.settingsTextColor.withValues(
+                          alpha: 0.65,
+                        ),
                         fontSize: 12,
                       ),
                     ),
@@ -393,8 +447,9 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                       Text(
                         ext.metadata.description,
                         style: TextStyle(
-                          color: context.appColors.settingsTextColor
-                              .withValues(alpha: 0.85),
+                          color: context.appColors.settingsTextColor.withValues(
+                            alpha: 0.85,
+                          ),
                           fontSize: 12.5,
                         ),
                       ),
@@ -403,13 +458,13 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        if (hasRemote)
+                        if (hasRemote && repoItem != null && hasUpdate)
                           TextButton.icon(
                             onPressed: isBusy
                                 ? null
                                 : () => _updateExtension(ext.record.key),
                             icon: const Icon(Icons.refresh_rounded, size: 17),
-                            label: const Text('Update'),
+                            label: Text('Update (v${repoItem.version})'),
                           ),
                         TextButton.icon(
                           onPressed: isBusy

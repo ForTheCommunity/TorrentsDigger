@@ -84,7 +84,7 @@ class SettingsScreen extends StatelessWidget {
                         Icons.extension_outlined,
                       ),
                       title: Text(
-                        'JS Extensions',
+                        'Extensions',
                         style: TextStyle(
                           color: context.appColors.settingsTextColor,
                         ),

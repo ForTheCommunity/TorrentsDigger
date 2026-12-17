@@ -36,7 +36,7 @@ class DropdownsUi extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'No torrent extensions installed yet. Choose sources from the official index or add custom JS extensions.',
+                          'No torrent extensions installed yet. Choose sources from the official index or add custom extensions.',
                           style: TextStyle(
                             color: context.appColors.generalTextColor,
                             fontSize: 13,
@@ -61,7 +61,7 @@ class DropdownsUi extends StatelessWidget {
                           RoutesName.jsExtensionsScreen,
                         ),
                         icon: const Icon(Icons.settings_outlined, size: 18),
-                        label: const Text('Manage JS Extensions'),
+                        label: const Text('Manage Extensions'),
                       ),
                     ],
                   ),

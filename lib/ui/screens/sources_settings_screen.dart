@@ -22,7 +22,7 @@ class SourcesSettingsScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Manage JS Extensions',
+            tooltip: 'Manage Extensions',
             icon: const Icon(Icons.extension_outlined),
             onPressed: () =>
                 Navigator.pushNamed(context, RoutesName.jsExtensionsScreen),
@@ -92,7 +92,7 @@ class SourcesSettingsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'All sources come from installed JS extensions',
+                            'All sources come from installed extensions',
                             style: TextStyle(
                               color: context.appColors.settingsTextColor
                                   .withValues(alpha: 0.6),
@@ -189,7 +189,7 @@ class SourcesSettingsScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        'No JS extensions installed yet.',
+                        'No extensions installed yet.',
                         style: TextStyle(
                           color: context.appColors.settingsTextColor
                               .withValues(alpha: 0.75),

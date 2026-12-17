@@ -457,7 +457,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(16),
                                     child: Text(
-                                      'No installed JS extensions with Custom Listings.',
+                                      'No installed extensions with Custom Listings.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: context.appColors.generalTextColor
