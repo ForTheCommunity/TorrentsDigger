@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmarks_stats_bloc/bookmarks_stats_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/themes/app_theme.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 
@@ -69,11 +69,11 @@ class _BookmarksStatsScreenState extends State<BookmarksStatsScreen> {
     context.read<BookmarksStatsBloc>().add(const BookmarksStatsEvent.load());
   }
 
-  List<InternalCategoryStats> _sortCategories(
-    List<InternalCategoryStats> list,
+  List<CategoryStats> _sortCategories(
+    List<CategoryStats> list,
     StatsSortOption sortOption,
   ) {
-    final copy = List<InternalCategoryStats>.from(list);
+    final copy = List<CategoryStats>.from(list);
     switch (sortOption) {
       case StatsSortOption.mostTorrents:
         copy.sort(
@@ -98,11 +98,11 @@ class _BookmarksStatsScreenState extends State<BookmarksStatsScreen> {
     return copy;
   }
 
-  List<InternalTagStats> _sortTags(
-    List<InternalTagStats> list,
+  List<TagStats> _sortTags(
+    List<TagStats> list,
     StatsSortOption sortOption,
   ) {
-    final copy = List<InternalTagStats>.from(list);
+    final copy = List<TagStats>.from(list);
     switch (sortOption) {
       case StatsSortOption.mostTorrents:
         copy.sort((a, b) => b.tagTotalCount.compareTo(a.tagTotalCount));
@@ -311,7 +311,7 @@ class _BookmarksStatsScreenState extends State<BookmarksStatsScreen> {
 // UNIFIED KPI SUMMARY (Clean horizontal metric strip)
 // -----------------------------------------------------------------------------
 class _UnifiedKPISummary extends StatelessWidget {
-  final InternalGlobalStats globalStats;
+  final GlobalStats globalStats;
   final int categoriesCount;
   final int tagsCount;
 
@@ -507,8 +507,8 @@ class _MetricItem extends StatelessWidget {
 // CATEGORY DATA TABLE (Structured Ledger)
 // -----------------------------------------------------------------------------
 class _CategoryDataTable extends StatelessWidget {
-  final List<InternalCategoryStats> categoriesStats;
-  final InternalGlobalStats globalStats;
+  final List<CategoryStats> categoriesStats;
+  final GlobalStats globalStats;
 
   const _CategoryDataTable({
     required this.categoriesStats,
@@ -762,7 +762,7 @@ class _CategoryDataTable extends StatelessWidget {
 // TAG DATA TABLE (Structured Ledger)
 // -----------------------------------------------------------------------------
 class _TagDataTable extends StatelessWidget {
-  final List<InternalTagStats> tagsStats;
+  final List<TagStats> tagsStats;
 
   const _TagDataTable({required this.tagsStats});
 

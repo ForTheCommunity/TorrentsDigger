@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/get_settings_data.dart';
-import 'package:torrents_digger/src/rust/api/app.dart';
+import 'package:torrents_digger/network/trackers.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 enum TrackerUpdateChoice { activeOnly, allLists }

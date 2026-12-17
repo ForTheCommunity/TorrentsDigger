@@ -5,7 +5,7 @@ class CustomDnsState with _$CustomDnsState {
   const factory CustomDnsState.initial() = _Initial;
   const factory CustomDnsState.loading() = _Loading;
   const factory CustomDnsState.loaded({
-    required List<InternalCustomDNS> customDNSList,
+    required List<CustomDNS> customDNSList,
     required int activatedDNSResolver,
   }) = _Loaded;
 }

@@ -1,8 +1,8 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/app.dart';
-import 'package:torrents_digger/src/rust/api/database/get_settings_kv.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/database/get_settings_data.dart';
+import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/network/custom_dns.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'custom_dns_event.dart';
@@ -22,7 +22,7 @@ class CustomDnsBloc extends Bloc<CustomDnsEvent, CustomDnsState> {
     emit(const CustomDnsState.loading());
 
     try {
-      List<InternalCustomDNS> customDNSLists = await getCustomDnsLists();
+      List<CustomDNS> customDNSLists = await getCustomDnsLists();
       String activeCustomDnsResolver = await getActiveCustomDnsResolver() ?? "";
 
       BigInt activeCustomDnsResolverIndex = BigInt.parse(

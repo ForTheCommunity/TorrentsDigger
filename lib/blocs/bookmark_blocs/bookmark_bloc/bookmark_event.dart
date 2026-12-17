@@ -10,7 +10,7 @@ class BookmarkEvent with _$BookmarkEvent {
     @Default(0) int offset,
   }) = _LoadBookmarks;
   const factory BookmarkEvent.bookmark({
-    required InternalTorrent torrent,
+    required Torrent torrent,
     required int categoryID,
   }) = _Bookmark;
   const factory BookmarkEvent.removeBookmark({required String infoHash}) =

@@ -11,14 +11,14 @@ import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
 import 'package:torrents_digger/blocs/default_trackers_bloc/default_trackers_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/themes/app_theme.dart';
 import 'package:torrents_digger/ui/widgets/chip_grid_widgets.dart';
 import 'package:torrents_digger/ui/widgets/launch_url.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 class TorrentCard extends StatelessWidget {
-  final InternalTorrent torrent;
+  final Torrent torrent;
   const TorrentCard({super.key, required this.torrent});
 
   @override
@@ -645,7 +645,7 @@ class TorrentCard extends StatelessWidget {
     );
   }
 
-  // 1. Category Picker Dialog (Sheet / Flat style)
+  // Category Picker Dialog (Sheet / Flat style)
   void _categoryPickerDialog(
     BuildContext context, {
     required bool isBookmarked,
@@ -663,7 +663,7 @@ class TorrentCard extends StatelessWidget {
                   categoriesList.where((c) => c.id != 65535).toList(),
             );
 
-            void onSelectCategory(InternalBookmarkCategory category) {
+            void onSelectCategory(BookmarkCategory category) {
               if (isBookmarked) {
                 int currentlyViewingCategoryID = context
                     .read<BookmarkBloc>()
@@ -939,7 +939,7 @@ class TorrentCard extends StatelessWidget {
     );
   }
 
-  // 2. Manage Tags Dialog
+  // Manage Tags Dialog
   void _tagPickerDialog(
     BuildContext context, {
     required String infoHash,
@@ -970,7 +970,7 @@ class TorrentCard extends StatelessWidget {
                   loaded: (tags) {
                     if (lastCreatedTagName != null) {
                       final newTag = tags
-                          .cast<InternalBookmarkTag?>()
+                          .cast<BookmarkTag?>()
                           .firstWhere(
                             (t) => t?.name == lastCreatedTagName,
                             orElse: () => null,

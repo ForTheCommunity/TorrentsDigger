@@ -3,24 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
+import 'package:torrents_digger/routes/routes_name.dart';
 
 class SourcesSettingsScreen extends StatelessWidget {
   const SourcesSettingsScreen({super.key});
-
-  static const List<String> fallbackSources = [
-    "Nyaa",
-    "Nyaa Sukebei",
-    "Torrents Csv",
-    "Uindex",
-    "Lime Torrents",
-    "Solid Torrents",
-    "Knaben Database",
-    "The Pirate Bay",
-    "1337x",
-    "YTS",
-    "SubsPlease",
-    "TheRARBG",
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -34,12 +20,18 @@ class SourcesSettingsScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Manage JS Extensions',
+            icon: const Icon(Icons.extension_outlined),
+            onPressed: () =>
+                Navigator.pushNamed(context, RoutesName.jsExtensionsScreen),
+          ),
+        ],
       ),
       body: BlocBuilder<SourceBloc, SourceState>(
         builder: (context, state) {
-          final allSources = state.sources.isNotEmpty
-              ? state.sources.map((s) => s.sourceName).toList()
-              : fallbackSources;
+          final allSources = state.sources.map((s) => s.sourceName).toList();
 
           return ListView(
             children: [
@@ -91,7 +83,7 @@ class SourcesSettingsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Available Sources',
+                            'Installed Extension Sources',
                             style: TextStyle(
                               color: context.appColors.settingsTextColor,
                               fontSize: 15,
@@ -100,7 +92,7 @@ class SourcesSettingsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Default sources enabled out of the box',
+                            'All sources come from installed JS extensions',
                             style: TextStyle(
                               color: context.appColors.settingsTextColor
                                   .withValues(alpha: 0.6),
@@ -114,11 +106,7 @@ class SourcesSettingsScreen extends StatelessWidget {
                     PopupMenuButton<String>(
                       tooltip: 'Quick Actions',
                       onSelected: (val) {
-                        if (val == 'defaults') {
-                          context.read<SourceBloc>().add(
-                            EnableDefaultSources(),
-                          );
-                        } else if (val == 'all') {
+                        if (val == 'all') {
                           context.read<SourceBloc>().add(EnableAllSources());
                         } else if (val == 'none') {
                           context.read<SourceBloc>().add(
@@ -127,16 +115,6 @@ class SourcesSettingsScreen extends StatelessWidget {
                         }
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'defaults',
-                          child: Row(
-                            children: [
-                              Icon(Icons.restart_alt, size: 20),
-                              SizedBox(width: 12),
-                              Text('Enable Defaults'),
-                            ],
-                          ),
-                        ),
                         const PopupMenuItem(
                           value: 'all',
                           child: Row(
@@ -205,16 +183,42 @@ class SourcesSettingsScreen extends StatelessWidget {
               ),
 
               // Sources list
+              if (allSources.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      Text(
+                        'No JS extensions installed yet.',
+                        style: TextStyle(
+                          color: context.appColors.settingsTextColor
+                              .withValues(alpha: 0.75),
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.pushNamed(
+                          context,
+                          RoutesName.jsExtensionsScreen,
+                        ),
+                        icon: const Icon(Icons.extension_outlined, size: 18),
+                        label: const Text('Install Extensions'),
+                      ),
+                    ],
+                  ),
+                ),
               ...allSources.map((sourceName) {
                 final isNsfw = NsfwHelper.isNsfwSource(sourceName);
-                final isDefault = SourcesConfig.isDefaultEnabled(sourceName);
                 final isBlockedByNsfw = state.hideNsfw && isNsfw;
                 final isEnabled =
                     !isBlockedByNsfw && state.isSourceEnabled(sourceName);
 
                 return SwitchListTile(
                   secondary: Icon(
-                    isNsfw ? Icons.warning_amber_rounded : Icons.cloud_outlined,
+                    isNsfw
+                        ? Icons.warning_amber_rounded
+                        : Icons.extension_outlined,
                     color: isBlockedByNsfw
                         ? Colors.grey
                         : context.appColors.settingsIconsColor,
@@ -231,31 +235,6 @@ class SourcesSettingsScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (isDefault) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blueAccent.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: Colors.blueAccent.withValues(alpha: 0.5),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: const Text(
-                            'DEFAULT',
-                            style: TextStyle(
-                              color: Colors.blueAccent,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
                       if (isNsfw) ...[
                         const SizedBox(width: 8),
                         Container(

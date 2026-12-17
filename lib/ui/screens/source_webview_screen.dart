@@ -41,6 +41,10 @@ class _SourceWebViewScreenState extends State<SourceWebViewScreen> {
     final controller = WebViewController();
     _controller = controller;
 
+    try {
+      await controller.setBackgroundColor(Colors.white);
+    } catch (_) {}
+
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -240,7 +244,7 @@ class _SourceWebViewScreenState extends State<SourceWebViewScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: context.appColors.scaffoldColor,
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: context.appColors.appBarBackgroundColor,
           leading: IconButton(
@@ -359,9 +363,12 @@ class _SourceWebViewScreenState extends State<SourceWebViewScreen> {
               : null,
         ),
         body: _controller == null
-            ? Center(
-                child: CircularProgressIndicator(
-                  color: context.appColors.circularProgressIndicatorColor,
+            ? ColoredBox(
+                color: context.appColors.scaffoldColor,
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: context.appColors.circularProgressIndicatorColor,
+                  ),
                 ),
               )
             : WebViewWidget(controller: _controller!),

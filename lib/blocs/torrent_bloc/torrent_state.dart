@@ -8,7 +8,7 @@ class TorrentInitial extends TorrentState {}
 class TorrentSearchLoading extends TorrentState {}
 
 class TorrentSearchSuccess extends TorrentState {
-  final List<InternalTorrent> torrents;
+  final List<Torrent> torrents;
   final String torrentName;
   TorrentSearchSuccess({required this.torrents, required this.torrentName});
 }

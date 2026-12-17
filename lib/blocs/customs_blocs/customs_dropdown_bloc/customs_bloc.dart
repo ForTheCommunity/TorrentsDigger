@@ -1,7 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/app.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/customs.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'customs_event.dart';

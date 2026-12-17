@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:meta/meta.dart';
 import 'package:torrents_digger/blocs/pagination_bloc/pagination_bloc.dart';
 import 'package:torrents_digger/dig_torrent/search_torrent.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 
 part 'torrent_event.dart';
 part 'torrent_state.dart';

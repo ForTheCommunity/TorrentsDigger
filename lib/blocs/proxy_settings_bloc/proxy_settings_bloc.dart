@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:meta/meta.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:torrents_digger/database/proxy.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'proxy_settings_bloc.freezed.dart';
@@ -54,7 +54,7 @@ class ProxySettingsBloc extends Bloc<ProxySettingsEvents, ProxySettingsState> {
     }
     try {
       var a = await saveProxy(
-        proxyData: InternalProxy(
+        proxyData: Proxy(
           id: 1,
           proxyName: event.proxyName,
           proxyType: event.proxyType,

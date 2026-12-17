@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:torrents_digger/configs/extensions.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/expandable_torrent_card.dart';
 
 class TorrentListWidget extends StatefulWidget {
-  final List<InternalTorrent> torrents;
+  final List<Torrent> torrents;
   final bool showDensityToggle;
 
   const TorrentListWidget({

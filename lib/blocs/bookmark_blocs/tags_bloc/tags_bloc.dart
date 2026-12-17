@@ -1,7 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/database/bookmark.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/database/bookmarks.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'tags_event.dart';
@@ -22,8 +22,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
   Future<void> _loadTags(_LoadTags event, Emitter<TagsState> emit) async {
     emit(TagsState.loading());
     try {
-      List<InternalBookmarkTag> bookmarkTags = await getBookmarksTags();
-      bookmarkTags.insert(0, InternalBookmarkTag(id: _allTagssId, name: "All"));
+      List<BookmarkTag> bookmarkTags = await getBookmarksTags();
+      bookmarkTags.insert(0, BookmarkTag(id: _allTagssId, name: "All"));
       emit(TagsState.loaded(bookmarkTags: bookmarkTags));
     } catch (e) {
       createSnackBar(message: "Error : ${e.toString()}", duration: 10);
@@ -34,8 +34,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
     try {
       await createBookmarksTag(tagName: event.newTagName);
       createSnackBar(message: "Created Tag '${event.newTagName}'", duration: 1);
-      final List<InternalBookmarkTag> bookmarkTags = await getBookmarksTags();
-      bookmarkTags.insert(0, InternalBookmarkTag(id: _allTagssId, name: "All"));
+      final List<BookmarkTag> bookmarkTags = await getBookmarksTags();
+      bookmarkTags.insert(0, BookmarkTag(id: _allTagssId, name: "All"));
       emit(TagsState.loaded(bookmarkTags: bookmarkTags));
     } catch (e) {
       createSnackBar(message: "Error : ${e.toString()}", duration: 10);
@@ -54,8 +54,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
             "Tag Renamed from '${event.oldTagName}' to '${event.newTagName}'",
         duration: 2,
       );
-      final List<InternalBookmarkTag> bookmarkTags = await getBookmarksTags();
-      bookmarkTags.insert(0, InternalBookmarkTag(id: _allTagssId, name: "All"));
+      final List<BookmarkTag> bookmarkTags = await getBookmarksTags();
+      bookmarkTags.insert(0, BookmarkTag(id: _allTagssId, name: "All"));
       emit(TagsState.loaded(bookmarkTags: bookmarkTags));
     } catch (e) {
       createSnackBar(message: "Error : ${e.toString()}", duration: 10);
@@ -66,8 +66,8 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
     try {
       await deleteBookmarksTag(tagId: event.tagID);
       createSnackBar(message: "Tag Deleted...", duration: 1);
-      final List<InternalBookmarkTag> bookmarkTags = await getBookmarksTags();
-      bookmarkTags.insert(0, InternalBookmarkTag(id: _allTagssId, name: "All"));
+      final List<BookmarkTag> bookmarkTags = await getBookmarksTags();
+      bookmarkTags.insert(0, BookmarkTag(id: _allTagssId, name: "All"));
       emit(TagsState.loaded(bookmarkTags: bookmarkTags));
     } catch (e) {
       createSnackBar(message: "Error : ${e.toString()}", duration: 10);

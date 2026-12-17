@@ -5,6 +5,6 @@ class BookmarksStatsState with _$BookmarksStatsState {
   const factory BookmarksStatsState.initial() = _Initial;
   const factory BookmarksStatsState.loading() = _Loading;
   const factory BookmarksStatsState.loaded({
-    required InternalBookmarksStats bookmarksStats,
+    required BookmarksStats bookmarksStats,
   }) = _Loaded;
 }

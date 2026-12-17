@@ -25,10 +25,8 @@ import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 import 'package:torrents_digger/database/initialize.dart';
 import 'package:torrents_digger/routes/routes.dart';
 import 'package:torrents_digger/routes/routes_name.dart';
-import 'package:torrents_digger/src/rust/frb_generated.dart';
 
 Future<void> main() async {
-  await RustLib.init();
   // Ensuring Flutter is Initialized
   WidgetsFlutterBinding.ensureInitialized();
   // Initializing Database

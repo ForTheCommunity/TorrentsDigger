@@ -1,9 +1,86 @@
-import 'package:torrents_digger/src/rust/api/database/get_settings_kv.dart';
+import 'package:drift/drift.dart';
+import 'package:torrents_digger/database/app_database.dart';
+import 'package:torrents_digger/database/initialize.dart';
+
+const String kDefaultAppUserAgent =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+
+Future<String?> getASettingsKv({required String key}) async {
+  final db = AppDatabase.instance;
+  final row = await db
+      .customSelect(
+        'SELECT value FROM settings_kvs WHERE key = ?1',
+        variables: [Variable.withString(key)],
+      )
+      .getSingleOrNull();
+  if (row == null) return null;
+  return row.readNullable<String>('value');
+}
+
+Future<String> insertOrUpdateKv({
+  required String key,
+  required String value,
+}) async {
+  final db = AppDatabase.instance;
+  final count = await db.customUpdate(
+    'INSERT OR REPLACE INTO settings_kvs (key, value) VALUES (?1, ?2)',
+    variables: [Variable.withString(key), Variable.withString(value)],
+  );
+  return count.toString();
+}
+
+Future<Map<String, String>> getSettingsKv() async {
+  final db = AppDatabase.instance;
+  final rows = await db
+      .customSelect('SELECT key, value FROM settings_kvs')
+      .get();
+  final map = <String, String>{};
+  for (final row in rows) {
+    final key = row.readNullable<String>('key');
+    final value = row.readNullable<String>('value');
+    if (key != null && value != null) {
+      map[key] = value;
+    }
+  }
+  return map;
+}
+
+Future<BigInt> setDefaultTrackersList({required int index}) async {
+  final res = await insertOrUpdateKv(
+    key: kActiveTrackersListKey,
+    value: index.toString(),
+  );
+  return BigInt.tryParse(res) ?? BigInt.one;
+}
+
+Future<String> getActiveDefaultTrackersList() async {
+  final val = await getASettingsKv(key: kActiveTrackersListKey);
+  if (val == null) {
+    await insertOrUpdateKv(key: kActiveTrackersListKey, value: '0');
+    return '0';
+  }
+  return val;
+}
+
+Future<String?> getActiveCustomDnsResolver() async {
+  final val = await getASettingsKv(key: kCustomDnsResolverKey);
+  if (val == null) {
+    await insertOrUpdateKv(key: kCustomDnsResolverKey, value: '0');
+    return '0';
+  }
+  return val;
+}
+
+Future<BigInt> setActiveCustomDnsResolver({required int index}) async {
+  final res = await insertOrUpdateKv(
+    key: kCustomDnsResolverKey,
+    value: index.toString(),
+  );
+  return BigInt.tryParse(res) ?? BigInt.one;
+}
 
 Future<String?> getAppRootDir() async {
-  // getting Platform Specific App Root Dir
-  // from Settings KeyValue Store(Sqlite Database).
-  String? appRootDirPath = await getASettingsKv(key: "app_root_dir");
+  String? appRootDirPath = await getASettingsKv(key: kPlatformSpecificDirKey);
   return appRootDirPath;
 }
 
@@ -16,8 +93,10 @@ Future<void> saveDomainCookie(String domain, String cookies) async {
 
 Future<String?> getDomainCookie(String domain) async {
   final cleanDomain = domain.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-  final val = await getASettingsKv(key: "cf_cookie_$cleanDomain");
-
+  var val = await getASettingsKv(key: "cf_cookie_$cleanDomain");
+  if (val == null || val.isEmpty) {
+    val = await getASettingsKv(key: "cf_cookie_www.$cleanDomain");
+  }
   return val;
 }
 
@@ -56,9 +135,7 @@ Future<String> getAppUserAgent() async {
   if (customUa != null && customUa.trim().isNotEmpty) {
     return customUa;
   }
-  const defaultUa =
-      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
-  return defaultUa;
+  return kDefaultAppUserAgent;
 }
 
 Future<void> setUseInAppBrowser(bool value) async {

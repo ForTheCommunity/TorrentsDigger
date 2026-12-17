@@ -1,7 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/app.dart';
-import 'package:torrents_digger/src/rust/api/database/get_settings_kv.dart';
+import 'package:torrents_digger/database/get_settings_data.dart';
+import 'package:torrents_digger/network/trackers.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'default_trackers_event.dart';
@@ -88,7 +88,7 @@ Future<String> processMagnetLink({required String unprocessedMagnet}) async {
 
 Future<void> loadTrackersString() async {
   try {
-    // loading active default trackers String i.e TRACKERS_STRING in Rust Side.
+    // loading active default trackers String
     bool _ = await loadDefaultTrackersString();
   } catch (e) {
     createSnackBar(

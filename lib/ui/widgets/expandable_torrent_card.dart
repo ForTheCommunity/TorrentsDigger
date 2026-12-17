@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/torrent_card.dart';
 
 class ExpandableTorrentCard extends StatefulWidget {
-  final InternalTorrent torrent;
+  final Torrent torrent;
   final bool forceExpanded;
 
   const ExpandableTorrentCard({

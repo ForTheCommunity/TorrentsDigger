@@ -2,7 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/get_source_details_data.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 
 part 'source_bloc.freezed.dart';
 part 'source_bloc.g.dart';
@@ -30,7 +30,51 @@ class SourceBloc extends HydratedBloc<SourceWidgetEvents, SourceState> {
     Emitter<SourceState> emit,
   ) async {
     final data = await initialSourceDetailsData();
-    emit(state.copyWith(sources: data));
+    if (data.isEmpty) {
+      emit(
+        state.copyWith(
+          sources: const [],
+          hasLoaded: true,
+          selectedSource: null,
+          selectedCategory: null,
+          selectedFilter: null,
+          selectedSorting: null,
+          selectedSortingOrder: null,
+        ),
+      );
+      return;
+    }
+
+    final availableNames = data.map((s) => s.sourceName).toSet();
+    final currentSelected = state.selectedSource;
+    final bool needsSelection =
+        currentSelected == null ||
+        !availableNames.contains(currentSelected) ||
+        !state.isSourceEnabled(currentSelected);
+
+    if (needsSelection) {
+      final enabledSource = data
+          .where((s) => state.isSourceEnabled(s.sourceName))
+          .firstOrNull;
+      final nextSource = enabledSource?.sourceName;
+      final saved = (state.rememberSelections && nextSource != null)
+          ? state.savedSelectedSourceData[nextSource]
+          : null;
+      emit(
+        state.copyWith(
+          sources: data,
+          hasLoaded: true,
+          selectedSource: nextSource,
+          selectedCategory: saved?.selectedCategory,
+          selectedFilter: saved?.selectedFilter,
+          selectedSorting: saved?.selectedSorting,
+          selectedSortingOrder: saved?.selectedSortingOrder,
+        ),
+      );
+      return;
+    }
+
+    emit(state.copyWith(sources: data, hasLoaded: true));
   }
 
   void _onToggleRememberSelections(

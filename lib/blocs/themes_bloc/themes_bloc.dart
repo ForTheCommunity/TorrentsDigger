@@ -1,6 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/database/get_settings_kv.dart';
+import 'package:torrents_digger/database/get_settings_data.dart';
 import 'package:torrents_digger/themes/themes.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 

@@ -5,7 +5,7 @@ class CustomsState with _$CustomsState {
   const factory CustomsState.initial() = _Initial;
   const factory CustomsState.loading() = _Loading;
   const factory CustomsState.loaded({
-    required List<InternalCustomSourceDetails> customListingSourceDetails,
+    required List<CustomSourceDetails> customListingSourceDetails,
     String? selectedCustomSource,
     int? selectedCustomSourceIndex,
     List<String>? selectedCustomSourceListings,

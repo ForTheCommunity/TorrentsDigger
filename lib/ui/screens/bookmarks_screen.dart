@@ -8,7 +8,7 @@ import 'package:torrents_digger/blocs/bookmark_blocs/category_bloc/category_bloc
 import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/routes/routes_name.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/chip_grid_widgets.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/expandable_torrent_card.dart';
@@ -333,7 +333,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
   Widget _buildSidebar(BuildContext context, {required bool isMobileDrawer}) {
     final statsState = context.watch<BookmarksStatsBloc>().state;
-    final InternalBookmarksStats? stats = statsState.whenOrNull(
+    final BookmarksStats? stats = statsState.whenOrNull(
       loaded: (bookmarksStats) => bookmarksStats,
     );
 

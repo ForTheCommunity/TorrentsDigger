@@ -1,6 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/app.dart';
+import 'package:torrents_digger/network/http_client.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'ip_details_event.dart';

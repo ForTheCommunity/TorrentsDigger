@@ -1,7 +1,7 @@
-import 'package:torrents_digger/src/rust/api/app.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/available_sources.dart';
 
-Future<(List<InternalTorrent>, InternalPagination)> searchTorrent({
+Future<(List<Torrent>, Pagination)> searchTorrent({
   required String torrentName,
   required int sourceIndex,
   required int filterIndex,
@@ -10,8 +10,7 @@ Future<(List<InternalTorrent>, InternalPagination)> searchTorrent({
   required int sortingOrderIndex,
   int? page,
 }) async {
-  // calling rust-side to fetch data from torrent sites
-  (List<InternalTorrent>, InternalPagination) torrents = await digTorrent(
+  (List<Torrent>, Pagination) torrents = await digTorrent(
     torrentName: torrentName,
     sourceIndex: BigInt.from(sourceIndex),
     categoryIndex: BigInt.from(categoryIndex),

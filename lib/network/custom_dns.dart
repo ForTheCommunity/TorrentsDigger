@@ -1,0 +1,190 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:torrents_digger/models/models.dart';
+
+enum CustomDNSResolver {
+  cloudflare(1, 'Cloudflare', '1.1.1.1'),
+  google(2, 'Google', '8.8.8.8'),
+  quad9(3, 'Quad9', '9.9.9.9'),
+  yandex(4, 'Yandex', '77.88.8.8');
+
+  final int value;
+  final String displayName;
+  final String nameserverIp;
+
+  const CustomDNSResolver(this.value, this.displayName, this.nameserverIp);
+
+  static CustomDNSResolver? fromValue(int value) {
+    for (final v in values) {
+      if (v.value == value) return v;
+    }
+    return null;
+  }
+}
+
+Future<List<CustomDNS>> getCustomDnsLists() async {
+  return [
+    CustomDNS(index: BigInt.from(0), name: 'System Resolver'),
+    for (final r in CustomDNSResolver.values)
+      CustomDNS(index: BigInt.from(r.value), name: r.displayName),
+  ];
+}
+
+Future<InternetAddress> resolveHostIp(
+  String host, {
+  required int customDnsIndex,
+}) async {
+  final parsedIp = InternetAddress.tryParse(host);
+  if (parsedIp != null) {
+    return parsedIp;
+  }
+
+  final resolver = CustomDNSResolver.fromValue(customDnsIndex);
+  if (resolver != null) {
+    final ips = await _queryDnsARecordUdp(host, resolver.nameserverIp);
+    if (ips.isNotEmpty) {
+      return ips.first;
+    }
+  }
+
+  final addresses = await InternetAddress.lookup(
+    host,
+    type: InternetAddressType.IPv4,
+  );
+  if (addresses.isNotEmpty) {
+    return addresses.first;
+  }
+
+  final allAddresses = await InternetAddress.lookup(host);
+  if (allAddresses.isNotEmpty) {
+    return allAddresses.first;
+  }
+
+  throw SocketException("Failed host lookup: '$host'");
+}
+
+Future<List<InternetAddress>> _queryDnsARecordUdp(
+  String host,
+  String nameserverIp,
+) async {
+  RawDatagramSocket? socket;
+  try {
+    final txId = Random().nextInt(0xFFFF);
+    final queryPacket = _buildDnsAQuery(host, txId);
+    final serverAddress = InternetAddress(nameserverIp);
+
+    socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    final completer = Completer<List<InternetAddress>>();
+
+    socket.listen((RawSocketEvent event) {
+      if (event == RawSocketEvent.read) {
+        final dg = socket?.receive();
+        if (dg != null && !completer.isCompleted) {
+          final parsed = _parseDnsAResponse(dg.data, txId);
+          completer.complete(parsed);
+        }
+      }
+    });
+
+    socket.send(queryPacket, serverAddress, 53);
+
+    return await completer.future.timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => const <InternetAddress>[],
+    );
+  } catch (_) {
+    return const <InternetAddress>[];
+  } finally {
+    socket?.close();
+  }
+}
+
+Uint8List _buildDnsAQuery(String host, int txId) {
+  final builder = BytesBuilder();
+  final header = ByteData(12);
+  header.setUint16(0, txId, Endian.big);
+  header.setUint16(2, 0x0100, Endian.big); // Standard query, recursion desired
+  header.setUint16(4, 1, Endian.big); // QDCOUNT = 1
+  header.setUint16(6, 0, Endian.big); // ANCOUNT = 0
+  header.setUint16(8, 0, Endian.big); // NSCOUNT = 0
+  header.setUint16(10, 0, Endian.big); // ARCOUNT = 0
+  builder.add(header.buffer.asUint8List());
+
+  for (final label in host.split('.')) {
+    if (label.isEmpty) continue;
+    final bytes = ascii.encode(label);
+    builder.addByte(bytes.length);
+    builder.add(bytes);
+  }
+  builder.addByte(0); // End of QNAME
+
+  final qFooter = ByteData(4);
+  qFooter.setUint16(0, 1, Endian.big); // QTYPE = A (1)
+  qFooter.setUint16(2, 1, Endian.big); // QCLASS = IN (1)
+  builder.add(qFooter.buffer.asUint8List());
+
+  return builder.toBytes();
+}
+
+List<InternetAddress> _parseDnsAResponse(Uint8List data, int expectedTxId) {
+  if (data.length < 12) return const [];
+  final bd = ByteData.sublistView(data);
+  final txId = bd.getUint16(0, Endian.big);
+  if (txId != expectedTxId) return const [];
+
+  final qdCount = bd.getUint16(4, Endian.big);
+  final anCount = bd.getUint16(6, Endian.big);
+  if (anCount == 0) return const [];
+
+  int offset = 12;
+
+  int skipName(int start) {
+    int pos = start;
+    while (pos < data.length) {
+      final len = data[pos];
+      if (len == 0) {
+        return pos + 1;
+      }
+      if ((len & 0xC0) == 0xC0) {
+        return pos + 2;
+      }
+      pos += 1 + len;
+    }
+    return data.length;
+  }
+
+  for (int i = 0; i < qdCount; i++) {
+    offset = skipName(offset);
+    offset += 4; // QTYPE + QCLASS
+    if (offset > data.length) return const [];
+  }
+
+  final results = <InternetAddress>[];
+  for (int i = 0; i < anCount; i++) {
+    offset = skipName(offset);
+    if (offset + 10 > data.length) break;
+
+    final rType = bd.getUint16(offset, Endian.big);
+    final rClass = bd.getUint16(offset + 2, Endian.big);
+    final rdLength = bd.getUint16(offset + 8, Endian.big);
+    offset += 10;
+
+    if (offset + rdLength > data.length) break;
+
+    if (rType == 1 && rClass == 1 && rdLength == 4) {
+      final ipBytes = data.sublist(offset, offset + 4);
+      final ipStr = '${ipBytes[0]}.${ipBytes[1]}.${ipBytes[2]}.${ipBytes[3]}';
+      final addr = InternetAddress.tryParse(ipStr);
+      if (addr != null) {
+        results.add(addr);
+      }
+    }
+    offset += rdLength;
+  }
+
+  return results;
+}

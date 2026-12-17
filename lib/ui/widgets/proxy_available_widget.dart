@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/proxy_settings_bloc/proxy_settings_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 
 class ProxyAvailableWidget extends StatelessWidget {
-  final InternalProxy savedProxy;
+  final Proxy savedProxy;
   const ProxyAvailableWidget({super.key, required this.savedProxy});
 
   @override

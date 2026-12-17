@@ -6,7 +6,7 @@ import 'package:torrents_digger/blocs/customs_blocs/customs_torrents/customs_tor
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/dropdown_widget.dart';
 import 'package:torrents_digger/ui/widgets/floating_action_buttons.dart';
@@ -125,13 +125,13 @@ class _CustomsScreenState extends State<CustomsScreen> {
   @override
   Widget build(BuildContext context) {
     final customsTorrentsState = context.watch<CustomsTorrentsBloc>().state;
-    final List<InternalTorrent> rawTorrents = customsTorrentsState.maybeWhen(
+    final List<Torrent> rawTorrents = customsTorrentsState.maybeWhen(
       loaded: (torrents) => torrents,
       orElse: () => const [],
     );
 
     // Apply search filter
-    List<InternalTorrent> filteredTorrents = List.of(rawTorrents);
+    List<Torrent> filteredTorrents = List.of(rawTorrents);
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
       filteredTorrents = filteredTorrents.where((t) {
@@ -451,6 +451,24 @@ class _CustomsScreenState extends State<CustomsScreen> {
                                   })
                                   .toList();
 
+                              if (visibleCustomSources.isEmpty) {
+                                return Card(
+                                  color: context.appColors.cardColor,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Text(
+                                      'No installed JS extensions with Custom Listings.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: context.appColors.generalTextColor
+                                            .withValues(alpha: 0.8),
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+
                               return Column(
                                 children: [
                                   Row(
@@ -479,7 +497,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
                                               int selectedSourceIndex =
                                                   customSources.indexOf(value);
 
-                                              InternalCustomSourceDetails
+                                              CustomSourceDetails
                                               sourceDetail =
                                                   customListingSourceDetails
                                                       .firstWhere(

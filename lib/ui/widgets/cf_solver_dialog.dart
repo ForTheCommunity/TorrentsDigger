@@ -21,26 +21,22 @@ class CloudflareSolverDialog extends StatefulWidget {
     if (_isShowing) return null;
     _isShowing = true;
     try {
-      return await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        isDismissible: true,
-        enableDrag: false,
-        backgroundColor: Colors.transparent,
-        builder: (sheetContext) => Container(
-          height: MediaQuery.of(sheetContext).size.height * 0.85,
-          decoration: BoxDecoration(
-            color: sheetContext.appColors.scaffoldColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          child: CloudflareSolverDialog(
-            challengeUrl: challengeUrl,
-            onSolved: () {
-              // Challenge solved, dismiss modal bottom sheet
-              if (Navigator.of(sheetContext).canPop()) {
-                Navigator.of(sheetContext).pop(true);
-              }
-            },
+      return await Navigator.of(context, rootNavigator: true).push<bool>(
+        MaterialPageRoute<bool>(
+          fullscreenDialog: true,
+          builder: (routeContext) => Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SafeArea(
+              child: CloudflareSolverDialog(
+                challengeUrl: challengeUrl,
+                onSolved: () {
+                  // Challenge solved, dismiss verification route
+                  if (Navigator.of(routeContext).canPop()) {
+                    Navigator.of(routeContext).pop(true);
+                  }
+                },
+              ),
+            ),
           ),
         ),
       );
@@ -101,6 +97,10 @@ class _CloudflareSolverDialogState extends State<CloudflareSolverDialog> {
     // Initializing WebView for target URI
     final WebViewController controller = WebViewController();
     _controller = controller;
+
+    try {
+      await controller.setBackgroundColor(Colors.white);
+    } catch (_) {}
 
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -321,6 +321,7 @@ class _CloudflareSolverDialogState extends State<CloudflareSolverDialog> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
           decoration: BoxDecoration(
+            color: context.appColors.scaffoldColor,
             border: Border(
               bottom: BorderSide(
                 color: context.appColors.textFormFieldInactiveColor,
@@ -421,9 +422,12 @@ class _CloudflareSolverDialogState extends State<CloudflareSolverDialog> {
           ),
         Expanded(
           child: _controller == null
-              ? Center(
-                  child: CircularProgressIndicator(
-                    color: context.appColors.circularProgressIndicatorColor,
+              ? ColoredBox(
+                  color: context.appColors.scaffoldColor,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: context.appColors.circularProgressIndicatorColor,
+                    ),
                   ),
                 )
               : WebViewWidget(controller: _controller!),

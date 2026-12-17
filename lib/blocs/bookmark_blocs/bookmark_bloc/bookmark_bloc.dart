@@ -1,8 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
-import 'package:torrents_digger/src/rust/api/database/bookmark.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'bookmark_event.dart';
@@ -32,7 +31,7 @@ class BookmarkBloc extends Bloc<BookmarkEvent, BookmarkState> {
       currentTagId = event.tagID;
 
       emit(BookmarkState.loading());
-      List<InternalTorrent> torrents = await getBookmarks(
+      List<Torrent> torrents = await getBookmarks(
         categoryId: event.categoryID,
         tagId: event.tagID,
         limit: _defaultLimit,
@@ -141,7 +140,7 @@ class BookmarkBloc extends Bloc<BookmarkEvent, BookmarkState> {
     Emitter<BookmarkState> emit,
   ) async {
     try {
-      final List<InternalTorrent> torrents = await searchBookmarks(
+      final List<Torrent> torrents = await searchBookmarks(
         text: event.text,
       );
       emit(

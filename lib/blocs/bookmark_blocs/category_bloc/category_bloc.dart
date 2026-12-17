@@ -1,7 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/database/bookmark.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/database/bookmarks.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'category_event.dart';
@@ -25,11 +25,11 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
     emit(const CategoryState.loading());
 
     try {
-      List<InternalBookmarkCategory> categories = await getCategories();
+      List<BookmarkCategory> categories = await getCategories();
       // appending 'All' Category
       categories.insert(
         0,
-        InternalBookmarkCategory(id: _allCategoriesId, name: "All"),
+        BookmarkCategory(id: _allCategoriesId, name: "All"),
       );
       emit(CategoryState.loaded(categories: categories));
     } catch (e) {
@@ -51,7 +51,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
       // appending 'All' Category
       categories.insert(
         0,
-        InternalBookmarkCategory(id: _allCategoriesId, name: "All"),
+        BookmarkCategory(id: _allCategoriesId, name: "All"),
       );
       emit(CategoryState.loaded(categories: categories));
     } catch (e) {
@@ -78,7 +78,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
       // appending 'All' Category
       categories.insert(
         0,
-        InternalBookmarkCategory(id: _allCategoriesId, name: "All"),
+        BookmarkCategory(id: _allCategoriesId, name: "All"),
       );
       emit(CategoryState.loaded(categories: categories));
     } catch (e) {
@@ -97,7 +97,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
       // appending 'All' Category
       categories.insert(
         0,
-        InternalBookmarkCategory(id: _allCategoriesId, name: "All"),
+        BookmarkCategory(id: _allCategoriesId, name: "All"),
       );
       emit(CategoryState.loaded(categories: categories));
     } catch (e) {

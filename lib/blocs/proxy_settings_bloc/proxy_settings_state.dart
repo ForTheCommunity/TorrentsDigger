@@ -5,6 +5,6 @@ abstract class ProxySettingsState with _$ProxySettingsState {
   const factory ProxySettingsState({
     required List<(int, String)>? proxyDetails,
     String? selectedProxy,
-    InternalProxy? savedProxy,
+    Proxy? savedProxy,
   }) = _ProxySettingsState;
 }

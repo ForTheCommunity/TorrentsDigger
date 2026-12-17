@@ -6,11 +6,14 @@ abstract class SourceState with _$SourceState {
 
   const factory SourceState({
     // This annotation tells the app: "Do NOT save the list of sources to the disk".
-    // We want to load fresh source details from the rust-side every time the app starts.
+    // We want to load fresh source details every time the app starts.
     // ignore: invalid_annotation_target
     @JsonKey(includeFromJson: false, includeToJson: false)
     @Default([])
-    List<InternalSource> sources,
+    List<Source> sources,
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    @Default(false)
+    bool hasLoaded,
     String? selectedSource,
     String? selectedCategory,
     String? selectedFilter,
@@ -48,12 +51,12 @@ abstract class SourceState with _$SourceState {
     return !disabledSources.contains(sourceName);
   }
 
-  InternalSourceDetails? get selectedDetails {
+  SourceDetails? get selectedDetails {
     if (selectedSource == null) {
       return null;
     }
 
-    for (InternalSource source in sources) {
+    for (Source source in sources) {
       if (source.sourceName == selectedSource) {
         return source.sourceDetails;
       }

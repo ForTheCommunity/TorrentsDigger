@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/themes_bloc/themes_bloc.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/themes/app_theme.dart';
 import 'package:torrents_digger/themes/dark_theme.dart';
 
@@ -26,9 +26,9 @@ extension AppThemeExtension on BuildContext {
   );
 }
 
-extension InternalTorrentClone on InternalTorrent {
-  InternalTorrent withDate(String newDate) {
-    return InternalTorrent(
+extension TorrentClone on Torrent {
+  Torrent withDate(String newDate) {
+    return Torrent(
       infoHash: infoHash,
       name: name,
       magnet: magnet,

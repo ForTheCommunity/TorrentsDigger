@@ -6,7 +6,7 @@ class BookmarkState with _$BookmarkState {
   const factory BookmarkState.loading() = _Loading;
   const factory BookmarkState.loaded({
     // loaded torrents of a category
-    required List<InternalTorrent> bookmarkedTorrents,
+    required List<Torrent> bookmarkedTorrents,
     // Storing Currently Viewing Category ID..
     // usefull when moving torrent from one category to another.
     @Default(0) int currentlyViewingCategoryID,

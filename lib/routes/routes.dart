@@ -11,6 +11,7 @@ import 'package:torrents_digger/ui/screens/default_trackers_screen.dart';
 import 'package:torrents_digger/ui/screens/proxy_setting_screen.dart';
 import 'package:torrents_digger/ui/screens/settings_screen.dart';
 import 'package:torrents_digger/ui/screens/sources_settings_screen.dart';
+import 'package:torrents_digger/ui/screens/js_extensions_screen.dart';
 import 'package:torrents_digger/ui/screens/source_webview_screen.dart';
 import 'package:torrents_digger/ui/screens/themes_screen.dart';
 import '../ui/screens/main_screen.dart';
@@ -60,6 +61,11 @@ class Routes {
       case RoutesName.sourcesSettingsScreen:
         return MaterialPageRoute(
           builder: (context) => const SourcesSettingsScreen(),
+        );
+
+      case RoutesName.jsExtensionsScreen:
+        return MaterialPageRoute(
+          builder: (context) => const JsExtensionsScreen(),
         );
 
       case RoutesName.customDNSScreen:

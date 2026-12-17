@@ -7,8 +7,10 @@ import 'package:torrents_digger/blocs/torrent_bloc/torrent_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
 import 'package:torrents_digger/database/get_settings_data.dart';
+import 'package:torrents_digger/js_extensions/js_extension_manager.dart';
 import 'package:torrents_digger/services/version_service.dart';
 import 'package:torrents_digger/ui/widgets/dropdowns_ui.dart';
+import 'package:torrents_digger/ui/widgets/first_run_extensions_dialog.dart';
 import 'package:torrents_digger/ui/widgets/floating_action_buttons.dart';
 import 'package:torrents_digger/ui/widgets/launch_url.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
@@ -25,6 +27,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   static bool _hasCheckedUpdateOnStartup = false;
+  static bool _hasCheckedFirstRunOnStartup = false;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -32,8 +35,35 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkUpdateOnStartup();
+      _runStartupChecks();
     });
+  }
+
+  Future<void> _runStartupChecks() async {
+    await _checkFirstRunExtensionsPrompt();
+    if (!mounted) return;
+    await _checkUpdateOnStartup();
+  }
+
+  BuildContext? get _activeDialogContext {
+    final nav = navigatorKey.currentContext;
+    if (nav != null && nav.mounted) return nav;
+    return mounted ? context : null;
+  }
+
+  Future<void> _checkFirstRunExtensionsPrompt() async {
+    if (_hasCheckedFirstRunOnStartup) return;
+    _hasCheckedFirstRunOnStartup = true;
+
+    try {
+      final shouldPrompt =
+          await JsExtensionManager.instance.shouldPromptFirstRunSetup();
+      if (!shouldPrompt) return;
+      final targetContext = _activeDialogContext;
+      if (targetContext != null && targetContext.mounted) {
+        await showFirstRunExtensionsDialog(targetContext);
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkUpdateOnStartup() async {
@@ -55,8 +85,8 @@ class _MainScreenState extends State<MainScreen> {
           currentVer = await getAppCurrentVersion();
         } catch (_) {}
 
-        if (mounted) {
-          final targetContext = navigatorKey.currentContext ?? context;
+        final targetContext = _activeDialogContext;
+        if (targetContext != null && targetContext.mounted) {
           showUpdateDialog(targetContext, currentVersion: currentVer);
         }
       }

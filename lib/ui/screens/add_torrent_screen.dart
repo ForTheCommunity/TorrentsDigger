@@ -6,8 +6,7 @@ import 'package:torrents_digger/blocs/bookmark_blocs/category_bloc/category_bloc
 import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
-import 'package:torrents_digger/src/rust/api/database/bookmark.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/themes/app_theme.dart';
 import 'package:torrents_digger/ui/widgets/chip_grid_widgets.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
@@ -1454,7 +1453,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
         ? null
         : _sourceUrlController.text.trim();
 
-    final previewTorrent = InternalTorrent(
+    final previewTorrent = Torrent(
       infoHash: hash,
       name: name,
       magnet: magnet,

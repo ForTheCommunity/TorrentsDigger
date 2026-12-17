@@ -73,6 +73,24 @@ class SettingsScreen extends StatelessWidget {
                     ListTile(
                       leading: Icon(
                         color: context.appColors.settingsIconsColor,
+                        Icons.extension_outlined,
+                      ),
+                      title: Text(
+                        'JS Extensions',
+                        style: TextStyle(
+                          color: context.appColors.settingsTextColor,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pushNamed(
+                          context,
+                          RoutesName.jsExtensionsScreen,
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: Icon(
+                        color: context.appColors.settingsIconsColor,
                         Icons.hub,
                       ),
                       title: Text(

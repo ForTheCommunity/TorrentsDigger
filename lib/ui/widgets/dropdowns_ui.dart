@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
+import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
+import 'package:torrents_digger/routes/routes_name.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/dropdown_widget.dart';
+import 'package:torrents_digger/ui/widgets/first_run_extensions_dialog.dart';
 
 class DropdownsUi extends StatelessWidget {
   const DropdownsUi({super.key});
@@ -12,8 +15,60 @@ class DropdownsUi extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<SourceBloc, SourceState>(
       builder: (context, state) {
-        if (state.sources.isEmpty) {
+        if (!state.hasLoaded) {
           return const Center(child: CircularProgressBarWidget());
+        }
+
+        if (state.sources.isEmpty) {
+          return Card(
+            color: context.appColors.cardColor,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.extension_outlined,
+                        color: context.appColors.settingsIconsColor,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'No torrent extensions installed yet. Choose sources from the official index or add custom JS extensions.',
+                          style: TextStyle(
+                            color: context.appColors.generalTextColor,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => showFirstRunExtensionsDialog(context),
+                        icon: const Icon(Icons.download_rounded, size: 18),
+                        label: const Text('Choose Official Extensions'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.pushNamed(
+                          context,
+                          RoutesName.jsExtensionsScreen,
+                        ),
+                        icon: const Icon(Icons.settings_outlined, size: 18),
+                        label: const Text('Manage JS Extensions'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
         }
 
         final visibleSources = state.sources

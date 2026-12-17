@@ -1,6 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/src/rust/api/internals.dart';
+import 'package:torrents_digger/models/models.dart';
 
 part 'pagination_event.dart';
 part 'pagination_state.dart';
@@ -20,7 +20,7 @@ class PaginationBloc extends Bloc<PaginationEvent, PaginationState> {
   void _resetPagination(_ResetPagination event, Emitter<PaginationState> emit) {
     emit(
       PaginationState.loaded(
-        pagination: InternalPagination(
+        pagination: Pagination(
           currentPage: null,
           previousPage: null,
           nextPage: null,
