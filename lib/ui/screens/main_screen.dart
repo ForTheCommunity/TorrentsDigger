@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:torrents_digger/blocs/customs_blocs/customs_dropdown_bloc/customs_bloc.dart';
 import 'package:torrents_digger/blocs/pagination_bloc/pagination_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/blocs/torrent_bloc/torrent_bloc.dart';
@@ -28,6 +30,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   static bool _hasCheckedUpdateOnStartup = false;
   static bool _hasCheckedFirstRunOnStartup = false;
+  static bool _hasAutoUpdatedExtensionsOnStartup = false;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -42,7 +45,30 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _runStartupChecks() async {
     await _checkFirstRunExtensionsPrompt();
     if (!mounted) return;
+    unawaited(_autoUpdateExtensionsOnStartup());
     await _checkUpdateOnStartup();
+  }
+
+  Future<void> _autoUpdateExtensionsOnStartup() async {
+    if (_hasAutoUpdatedExtensionsOnStartup) return;
+    _hasAutoUpdatedExtensionsOnStartup = true;
+
+    try {
+      final enabled = await getAutoUpdateExtensions();
+      if (!enabled) return;
+
+      final updated =
+          await JsExtensionManager.instance.updateOutdatedExtensions();
+      if (updated.isNotEmpty && mounted) {
+        context.read<SourceBloc>().add(LoadSources());
+        context.read<CustomsBloc>().add(const CustomsEvent.loadCustoms());
+        createSnackBar(
+          message:
+              'Updated ${updated.length} extension${updated.length == 1 ? '' : 's'}: ${updated.join(', ')}',
+          duration: 3,
+        );
+      }
+    } catch (_) {}
   }
 
   BuildContext? get _activeDialogContext {

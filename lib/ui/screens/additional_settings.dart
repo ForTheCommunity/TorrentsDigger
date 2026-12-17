@@ -18,6 +18,7 @@ class AdditionalSettings extends StatefulWidget {
 class _AdditionalSettingsState extends State<AdditionalSettings> {
   bool _useInAppBrowser = true;
   bool _checkUpdatesOnStartup = true;
+  bool _autoUpdateExtensions = true;
   bool _isLoading = true;
   bool _isUpdatingTrackers = false;
 
@@ -30,10 +31,12 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
   Future<void> _loadSettings() async {
     final val = await getUseInAppBrowser();
     final autoUpdateVal = await getAutoCheckUpdates();
+    final autoUpdateExtVal = await getAutoUpdateExtensions();
     if (mounted) {
       setState(() {
         _useInAppBrowser = val;
         _checkUpdatesOnStartup = autoUpdateVal;
+        _autoUpdateExtensions = autoUpdateExtVal;
         _isLoading = false;
       });
     }
@@ -51,6 +54,13 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
       _checkUpdatesOnStartup = value;
     });
     await setAutoCheckUpdates(value);
+  }
+
+  Future<void> _toggleAutoUpdateExtensions(bool value) async {
+    setState(() {
+      _autoUpdateExtensions = value;
+    });
+    await setAutoUpdateExtensions(value);
   }
 
   Future<void> _handleUpdateTrackers() async {
@@ -396,6 +406,31 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
                 context.appColors.settingsSwitchListTileActiveThumbColor,
             value: _checkUpdatesOnStartup,
             onChanged: _isLoading ? null : _toggleCheckUpdatesOnStartup,
+          ),
+          SwitchListTile(
+            secondary: Icon(
+              Icons.system_update_alt_rounded,
+              color: context.appColors.settingsIconsColor,
+            ),
+            title: Text(
+              'Auto-Update Extensions',
+              style: TextStyle(color: context.appColors.settingsTextColor),
+            ),
+            subtitle: Text(
+              'Automatically update installed JS extensions on startup when a newer version is available.',
+              style: TextStyle(
+                color: context.appColors.settingsTextColor,
+                fontSize: 12,
+              ),
+            ),
+            inactiveTrackColor:
+                context.appColors.settingsSwitchListTileInactiveTrackColor,
+            inactiveThumbColor:
+                context.appColors.settingsSwitchListTileInactiveThumbColor,
+            activeThumbColor:
+                context.appColors.settingsSwitchListTileActiveThumbColor,
+            value: _autoUpdateExtensions,
+            onChanged: _isLoading ? null : _toggleAutoUpdateExtensions,
           ),
           const Divider(),
           ListTile(

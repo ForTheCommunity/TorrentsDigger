@@ -351,6 +351,61 @@ class JsExtensionManager {
     return kOfficialExtensionRepoUrl;
   }
 
+  static bool isVersionNewer(String remote, String local) {
+    List<int>? parse(String raw) {
+      final cleaned = raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
+      final core = cleaned.split('-').first;
+      if (core.isEmpty) return null;
+      final nums = <int>[];
+      for (final part in core.split(RegExp(r'[.+]'))) {
+        final n = int.tryParse(part);
+        if (n == null) return null;
+        nums.add(n);
+      }
+      return nums;
+    }
+
+    final r = parse(remote);
+    final l = parse(local);
+    if (r == null || l == null) return false;
+
+    final maxLen = r.length > l.length ? r.length : l.length;
+    for (int i = 0; i < maxLen; i++) {
+      final rv = i < r.length ? r[i] : 0;
+      final lv = i < l.length ? l[i] : 0;
+      if (rv != lv) return rv > lv;
+    }
+    return false;
+  }
+
+  /// Checks the saved repository index and updates any installed extensions
+  /// that have a strictly newer version. Each script is validated before
+  /// replacing the existing file, and individual failures are skipped.
+  Future<List<String>> updateOutdatedExtensions() async {
+    final installed = _loaded.isNotEmpty ? List.of(_loaded) : await reloadAll();
+    if (installed.isEmpty) return const [];
+
+    final repoUrl = await getSavedRepoUrl();
+    if (repoUrl.trim().isEmpty) return const [];
+
+    final repoItems = await fetchRepoIndex(repoUrl);
+    final repoByKey = {for (final item in repoItems) item.key: item};
+
+    final updatedNames = <String>[];
+    for (final ext in installed) {
+      final repoItem = repoByKey[ext.record.key];
+      if (repoItem == null) continue;
+      if (!isVersionNewer(repoItem.version, ext.metadata.version)) continue;
+      try {
+        final updated = await installFromUrl(repoItem.url);
+        updatedNames.add(updated.metadata.name);
+      } catch (_) {
+        // Keep existing working extension if download or validation fails.
+      }
+    }
+    return updatedNames;
+  }
+
   Future<bool> shouldPromptFirstRunSetup() async {
     final prompted = await getASettingsKv(key: kFirstRunExtensionsPromptedKey);
     if (prompted == 'true') return false;

@@ -192,33 +192,6 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
     );
   }
 
-  bool _isVersionNewer(String remote, String local) {
-    List<int>? parse(String raw) {
-      final cleaned = raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
-      final core = cleaned.split('-').first;
-      if (core.isEmpty) return null;
-      final nums = <int>[];
-      for (final part in core.split(RegExp(r'[.+]'))) {
-        final n = int.tryParse(part);
-        if (n == null) return null;
-        nums.add(n);
-      }
-      return nums;
-    }
-
-    final r = parse(remote);
-    final l = parse(local);
-    if (r == null || l == null) return false;
-
-    final maxLen = r.length > l.length ? r.length : l.length;
-    for (int i = 0; i < maxLen; i++) {
-      final rv = i < r.length ? r[i] : 0;
-      final lv = i < l.length ? l[i] : 0;
-      if (rv != lv) return rv > lv;
-    }
-    return false;
-  }
-
   Widget _buildRepoCard(BuildContext context) {
     final installedByKey = {for (final e in _installed) e.record.key: e};
 
@@ -291,7 +264,7 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
                 final isInstalled = installed != null;
                 final hasUpdate =
                     installed != null &&
-                    _isVersionNewer(item.version, installed.metadata.version);
+                    JsExtensionManager.isVersionNewer(item.version, installed.metadata.version);
                 final isUpToDate = isInstalled && !hasUpdate;
                 final isBusy = _busyKey == item.key;
                 return ListTile(
@@ -383,7 +356,7 @@ class _JsExtensionsScreenState extends State<JsExtensionsScreen> {
             final repoItem = repoByKey[ext.record.key];
             final hasUpdate =
                 repoItem != null &&
-                _isVersionNewer(repoItem.version, ext.metadata.version);
+                JsExtensionManager.isVersionNewer(repoItem.version, ext.metadata.version);
             return Card(
               color: context.appColors.cardColor,
               margin: const EdgeInsets.only(bottom: 10),

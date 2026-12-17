@@ -150,3 +150,18 @@ Future<bool> getAutoCheckUpdates() async {
   }
   return val == "true" || val == "1";
 }
+
+Future<void> setAutoUpdateExtensions(bool value) async {
+  await insertOrUpdateKv(
+    key: "auto_update_extensions",
+    value: value ? "true" : "false",
+  );
+}
+
+Future<bool> getAutoUpdateExtensions() async {
+  final val = await getASettingsKv(key: "auto_update_extensions");
+  if (val == null || val.trim().isEmpty) {
+    return true;
+  }
+  return val == "true" || val == "1";
+}
