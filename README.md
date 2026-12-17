@@ -23,7 +23,7 @@
 
 * **Multiple Themes** – Personalize the application's appearance with a variety of built-in themes.
 
-* **Database Import & Export** – Back up and restore application data, including bookmarks and settings.
+* **Database Import & Export** – Back up and restore your bookmarks, categories, and tags.
 
 * **Cross-Platform Support** – Available on:
 

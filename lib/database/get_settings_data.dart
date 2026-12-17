@@ -1,48 +1,116 @@
-import 'package:drift/drift.dart';
-import 'package:torrents_digger/database/app_database.dart';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:torrents_digger/database/initialize.dart';
 
 const String kDefaultAppUserAgent =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
+class _JsonKvStore {
+  final Future<File> Function() _resolveFile;
+  Future<Map<String, String>>? _loadFuture;
+  Future<void> _writeQueue = Future.value();
+
+  _JsonKvStore(this._resolveFile);
+
+  Future<Map<String, String>> _load() {
+    return _loadFuture ??= _readFromDisk();
+  }
+
+  Future<Map<String, String>> _readFromDisk() async {
+    final file = await _resolveFile();
+    final map = <String, String>{};
+    if (await file.exists()) {
+      try {
+        final decoded = jsonDecode(await file.readAsString());
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (key != null && value != null) {
+              map[key.toString()] = value.toString();
+            }
+          });
+        }
+      } catch (_) {}
+    }
+    return map;
+  }
+
+  Future<void> _persist(Map<String, String> snapshot) {
+    final encoded = const JsonEncoder.withIndent('  ').convert(snapshot);
+    _writeQueue = _writeQueue
+        .catchError((_) {})
+        .then((_) async {
+          final file = await _resolveFile();
+          if (!await file.parent.exists()) {
+            await file.parent.create(recursive: true);
+          }
+          await file.writeAsString(encoded);
+        });
+    return _writeQueue;
+  }
+
+  Future<String?> get(String key) async {
+    final map = await _load();
+    return map[key];
+  }
+
+  Future<void> set(String key, String value) async {
+    final map = await _load();
+    map[key] = value;
+    await _persist(Map<String, String>.from(map));
+  }
+
+  Future<bool> remove(String key) async {
+    final map = await _load();
+    final existed = map.remove(key) != null;
+    if (existed) {
+      await _persist(Map<String, String>.from(map));
+    }
+    return existed;
+  }
+
+  Future<int> removeAll() async {
+    final map = await _load();
+    final count = map.length;
+    if (count > 0) {
+      map.clear();
+      await _persist(const {});
+    }
+    return count;
+  }
+
+  Future<Map<String, String>> getAll() async {
+    final map = await _load();
+    return Map<String, String>.from(map);
+  }
+}
+
+final _JsonKvStore _settingsStore = _JsonKvStore(() async {
+  final rootDir = appRootDirPath ?? (await resolvePlatformSpecificDir()).path;
+  return File(p.join(rootDir, 'settings.json'));
+});
+
+final _JsonKvStore _cookiesStore = _JsonKvStore(() async {
+  final cacheDir = await getApplicationCacheDirectory();
+  return File(p.join(cacheDir.path, 'cf_cookies.json'));
+});
+
 Future<String?> getASettingsKv({required String key}) async {
-  final db = AppDatabase.instance;
-  final row = await db
-      .customSelect(
-        'SELECT value FROM settings_kvs WHERE key = ?1',
-        variables: [Variable.withString(key)],
-      )
-      .getSingleOrNull();
-  if (row == null) return null;
-  return row.readNullable<String>('value');
+  return await _settingsStore.get(key);
 }
 
 Future<String> insertOrUpdateKv({
   required String key,
   required String value,
 }) async {
-  final db = AppDatabase.instance;
-  final count = await db.customUpdate(
-    'INSERT OR REPLACE INTO settings_kvs (key, value) VALUES (?1, ?2)',
-    variables: [Variable.withString(key), Variable.withString(value)],
-  );
-  return count.toString();
+  await _settingsStore.set(key, value);
+  return '1';
 }
 
 Future<Map<String, String>> getSettingsKv() async {
-  final db = AppDatabase.instance;
-  final rows = await db
-      .customSelect('SELECT key, value FROM settings_kvs')
-      .get();
-  final map = <String, String>{};
-  for (final row in rows) {
-    final key = row.readNullable<String>('key');
-    final value = row.readNullable<String>('value');
-    if (key != null && value != null) {
-      map[key] = value;
-    }
-  }
-  return map;
+  return await _settingsStore.getAll();
 }
 
 Future<BigInt> setDefaultTrackersList({required int index}) async {
@@ -63,50 +131,40 @@ Future<String> getActiveDefaultTrackersList() async {
 }
 
 Future<String?> getAppRootDir() async {
-  String? appRootDirPath = await getASettingsKv(key: kPlatformSpecificDirKey);
-  return appRootDirPath;
+  return appRootDirPath ?? (await resolvePlatformSpecificDir()).path;
 }
 
 Future<void> saveDomainCookie(String domain, String cookies) async {
   final cleanDomain = domain.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-
-  await insertOrUpdateKv(key: "cf_cookie_$cleanDomain", value: cookies);
-  await insertOrUpdateKv(key: "cf_cookie_www.$cleanDomain", value: cookies);
+  await _cookiesStore.set("cf_cookie_$cleanDomain", cookies);
+  await _cookiesStore.set("cf_cookie_www.$cleanDomain", cookies);
 }
 
 Future<String?> getDomainCookie(String domain) async {
   final cleanDomain = domain.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-  var val = await getASettingsKv(key: "cf_cookie_$cleanDomain");
+  var val = await _cookiesStore.get("cf_cookie_$cleanDomain");
   if (val == null || val.isEmpty) {
-    val = await getASettingsKv(key: "cf_cookie_www.$cleanDomain");
+    val = await _cookiesStore.get("cf_cookie_www.$cleanDomain");
   }
   return val;
 }
 
 Future<void> clearDomainCookie(String domain) async {
   final cleanDomain = domain.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-  await insertOrUpdateKv(key: "cf_cookie_$cleanDomain", value: "");
-  await insertOrUpdateKv(key: "cf_cookie_www.$cleanDomain", value: "");
+  await _cookiesStore.remove("cf_cookie_$cleanDomain");
+  await _cookiesStore.remove("cf_cookie_www.$cleanDomain");
 }
 
 Future<int> clearAllCloudflareCookies() async {
   try {
-    final allKv = await getSettingsKv();
-    int count = 0;
-    for (final key in allKv.keys) {
-      if (key.startsWith('cf_cookie_')) {
-        await insertOrUpdateKv(key: key, value: '');
-        count++;
-      }
-    }
-    return count;
+    return await _cookiesStore.removeAll();
   } catch (_) {
     return 0;
   }
 }
 
 Future<void> resetAppUserAgent() async {
-  await insertOrUpdateKv(key: 'app_user_agent', value: '');
+  await _settingsStore.remove('app_user_agent');
 }
 
 Future<void> setAppUserAgent(String ua) async {

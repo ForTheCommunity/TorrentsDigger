@@ -3,19 +3,19 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:torrents_digger/database/app_database.dart';
-import 'package:torrents_digger/database/get_settings_data.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 const String kDatabaseName = 'torrents_digger.database';
 const String kTrackersListsDir = 'trackers';
 const String kHydrationDir = 'hydration';
 const String kExtensionsDir = 'extensions';
-const String kPlatformSpecificDirKey = 'app_root_dir';
 const String kActiveTrackersListKey = 'active_trackers_list';
 
+String? _appRootDirPath;
 String? _trackersDirPath;
 String? _extensionsDirPath;
 
+String? get appRootDirPath => _appRootDirPath;
 String? get trackersDirPath => _trackersDirPath;
 String? get extensionsDirPath => _extensionsDirPath;
 
@@ -60,20 +60,19 @@ Future<void> initializeTorrentsDiggerDatabase({
   final rootDir = Directory(dataDirPath);
 
   // creating essential dirs.
-  await Directory(
-    p.join(dataDirPath, kTrackersListsDir),
-  ).create(recursive: true);
+  final trackersDir = p.join(dataDirPath, kTrackersListsDir);
+  await Directory(trackersDir).create(recursive: true);
   await Directory(p.join(dataDirPath, kHydrationDir)).create(recursive: true);
   final extensionsDir = p.join(dataDirPath, kExtensionsDir);
   await Directory(extensionsDir).create(recursive: true);
-  _extensionsDirPath = extensionsDir;
   await rootDir.create(recursive: true);
+
+  _appRootDirPath = dataDirPath;
+  _trackersDirPath = trackersDir;
+  _extensionsDirPath = extensionsDir;
 
   final dbFile = File(p.join(dataDirPath, kDatabaseName));
   await AppDatabase.initialize(dbFile);
-
-  // inserting plaform specific data dir path in Key-Value Store.
-  await insertOrUpdateKv(key: kPlatformSpecificDirKey, value: dataDirPath);
 }
 
 // fixing database for android..

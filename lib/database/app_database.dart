@@ -126,17 +126,6 @@ class AppDatabase extends GeneratedDatabase {
           total_downloads TEXT
         );
       ''');
-
-      await customStatement('''
-        CREATE TABLE IF NOT EXISTS settings_kvs (
-          key TEXT PRIMARY KEY,
-          value TEXT
-        );
-      ''');
-
-      await customStatement('''
-        INSERT OR IGNORE INTO settings_kvs (key, value) VALUES ('active_trackers_list', '0');
-      ''');
     }
 
     if (from < 2 && to >= 2) {
@@ -192,13 +181,11 @@ class AppDatabase extends GeneratedDatabase {
     }
 
     if (from < 6 && to >= 6) {
-      // JS extensions are stored as files under the `extensions/` directory;
-      // in-app proxy and custom DNS were removed.
-      await customStatement('DROP TABLE IF EXISTS js_extensions;');
+      // Extensions live in `extensions/`, settings in `settings.json`,
+      // Cloudflare cookies in cache (`cf_cookies.json`), and proxy/DNS were removed.
+      // Keep SQLite strictly for torrents, categories, and tags.
       await customStatement('DROP TABLE IF EXISTS proxy_table;');
-      await customStatement(
-        "DELETE FROM settings_kvs WHERE key = 'custom_dns_resolver';",
-      );
+      await customStatement('DROP TABLE IF EXISTS settings_kvs;');
     }
   }
 }
