@@ -63,6 +63,14 @@ class SettingsScreen extends StatelessWidget {
                           color: context.appColors.settingsTextColor,
                         ),
                       ),
+                      subtitle: Text(
+                        'Manage installed torrent sources.',
+                        style: TextStyle(
+                          color: context.appColors.settingsTextColor
+                              .withValues(alpha: 0.65),
+                          fontSize: 12,
+                        ),
+                      ),
                       onTap: () {
                         Navigator.pushNamed(
                           context,
@@ -79,6 +87,14 @@ class SettingsScreen extends StatelessWidget {
                         'JS Extensions',
                         style: TextStyle(
                           color: context.appColors.settingsTextColor,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Install, update, or remove extensions from a repository to add torrent sources.',
+                        style: TextStyle(
+                          color: context.appColors.settingsTextColor
+                              .withValues(alpha: 0.65),
+                          fontSize: 12,
                         ),
                       ),
                       onTap: () {

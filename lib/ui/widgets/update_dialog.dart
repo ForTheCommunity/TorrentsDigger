@@ -1,9 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:torrents_digger/configs/extensions.dart';
-import 'package:torrents_digger/database/get_settings_data.dart';
+import 'package:torrents_digger/network/http_client.dart';
 import 'package:torrents_digger/services/version_service.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/launch_url.dart';
@@ -64,29 +63,21 @@ class ChangelogEntry {
 }
 
 Future<String> fetchChangelogContent() async {
-  final client = HttpClient();
-  client.connectionTimeout = const Duration(seconds: 8);
   try {
-    try {
-      return await _fetchUrl(client, Uri.parse(kGitLabChangelogUrl));
-    } catch (_) {
-      // Fallback to GitHub raw URL
-      return await _fetchUrl(client, Uri.parse(kGitHubChangelogUrl));
-    }
-  } finally {
-    client.close();
+    return await _fetchUrl(kGitLabChangelogUrl);
+  } catch (_) {
+    // Fallback to GitHub raw URL
+    return await _fetchUrl(kGitHubChangelogUrl);
   }
 }
 
-Future<String> _fetchUrl(HttpClient client, Uri uri) async {
-  final userAgent = await getAppUserAgent();
-  final request = await client.getUrl(uri);
-  request.followRedirects = true;
-  request.maxRedirects = 5;
-  request.headers.set(HttpHeaders.userAgentHeader, userAgent);
-  final response = await request.close().timeout(const Duration(seconds: 8));
+Future<String> _fetchUrl(String url) async {
+  final response = await sendHttpRequest(
+    url,
+    throwOnCloudflare: false,
+  ).timeout(const Duration(seconds: 8));
   if (response.statusCode >= 200 && response.statusCode < 300) {
-    return await response.transform(utf8.decoder).join();
+    return response.body;
   }
   throw HttpException('HTTP status ${response.statusCode}');
 }

@@ -7,16 +7,22 @@ import 'dart:typed_data';
 import 'package:torrents_digger/models/models.dart';
 
 enum CustomDNSResolver {
-  cloudflare(1, 'Cloudflare', '1.1.1.1'),
-  google(2, 'Google', '8.8.8.8'),
-  quad9(3, 'Quad9', '9.9.9.9'),
-  yandex(4, 'Yandex', '77.88.8.8');
+  cloudflare(1, 'Cloudflare', '1.1.1.1', 'cloudflare-dns.com'),
+  google(2, 'Google', '8.8.8.8', 'dns.google'),
+  quad9(3, 'Quad9', '9.9.9.9', 'dns.quad9.net'),
+  yandex(4, 'Yandex', '77.88.8.8', 'common.dot.dns.yandex.net');
 
   final int value;
   final String displayName;
   final String nameserverIp;
+  final String tlsHost;
 
-  const CustomDNSResolver(this.value, this.displayName, this.nameserverIp);
+  const CustomDNSResolver(
+    this.value,
+    this.displayName,
+    this.nameserverIp,
+    this.tlsHost,
+  );
 
   static CustomDNSResolver? fromValue(int value) {
     for (final v in values) {
@@ -34,6 +40,26 @@ Future<List<CustomDNS>> getCustomDnsLists() async {
   ];
 }
 
+class _DnsARecord {
+  final InternetAddress address;
+  final int ttlSeconds;
+
+  const _DnsARecord(this.address, this.ttlSeconds);
+}
+
+class _DnsCacheEntry {
+  final InternetAddress address;
+  final DateTime expiresAt;
+
+  const _DnsCacheEntry(this.address, this.expiresAt);
+}
+
+const int _kMinCacheTtlSeconds = 30;
+const int _kMaxCacheTtlSeconds = 3600;
+final Map<String, _DnsCacheEntry> _dnsCache = {};
+
+void clearDnsCache() => _dnsCache.clear();
+
 Future<InternetAddress> resolveHostIp(
   String host, {
   required int customDnsIndex,
@@ -45,10 +71,37 @@ Future<InternetAddress> resolveHostIp(
 
   final resolver = CustomDNSResolver.fromValue(customDnsIndex);
   if (resolver != null) {
-    final ips = await _queryDnsARecordUdp(host, resolver.nameserverIp);
-    if (ips.isNotEmpty) {
-      return ips.first;
+    final normalizedHost = host.trim().toLowerCase();
+    final cacheKey = '${resolver.value}:$normalizedHost';
+    final cached = _dnsCache[cacheKey];
+    if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
+      return cached.address;
     }
+
+    var records = await _queryDnsOverHttps(normalizedHost, resolver);
+    if (records.isEmpty) {
+      records = await _queryDnsARecordUdp(
+        normalizedHost,
+        resolver.nameserverIp,
+      );
+    }
+
+    if (records.isNotEmpty) {
+      final first = records.first;
+      final clampedTtl = first.ttlSeconds.clamp(
+        _kMinCacheTtlSeconds,
+        _kMaxCacheTtlSeconds,
+      );
+      _dnsCache[cacheKey] = _DnsCacheEntry(
+        first.address,
+        DateTime.now().add(Duration(seconds: clampedTtl)),
+      );
+      return first.address;
+    }
+
+    throw SocketException(
+      "Failed host lookup via ${resolver.displayName} DNS: '$host'",
+    );
   }
 
   final addresses = await InternetAddress.lookup(
@@ -67,7 +120,59 @@ Future<InternetAddress> resolveHostIp(
   throw SocketException("Failed host lookup: '$host'");
 }
 
-Future<List<InternetAddress>> _queryDnsARecordUdp(
+Future<List<_DnsARecord>> _queryDnsOverHttps(
+  String host,
+  CustomDNSResolver resolver,
+) async {
+  final client = HttpClient();
+  client.connectionTimeout = const Duration(seconds: 4);
+  client.connectionFactory =
+      (Uri uri, String? proxyHost, int? proxyPort) async {
+        final futureSocket = () async {
+          final raw = await Socket.connect(
+            resolver.nameserverIp,
+            443,
+            timeout: const Duration(seconds: 4),
+          );
+          try {
+            return await SecureSocket.secure(raw, host: resolver.tlsHost);
+          } catch (_) {
+            raw.destroy();
+            rethrow;
+          }
+        }();
+        return ConnectionTask.fromSocket(futureSocket, () {});
+      };
+
+  try {
+    const txId = 0; // RFC 8484 recommends ID 0 for DoH caching
+    final queryPacket = _buildDnsAQuery(host, txId);
+    final uri = Uri.https(resolver.tlsHost, '/dns-query');
+    final request = await client.postUrl(uri);
+    request.headers.set(HttpHeaders.contentTypeHeader, 'application/dns-message');
+    request.headers.set(HttpHeaders.acceptHeader, 'application/dns-message');
+    request.contentLength = queryPacket.length;
+    request.add(queryPacket);
+
+    final response = await request.close().timeout(const Duration(seconds: 4));
+    if (response.statusCode != HttpStatus.ok) {
+      await response.drain<void>();
+      return const <_DnsARecord>[];
+    }
+
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      builder.add(chunk);
+    }
+    return _parseDnsAResponse(builder.takeBytes(), txId);
+  } catch (_) {
+    return const <_DnsARecord>[];
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<List<_DnsARecord>> _queryDnsARecordUdp(
   String host,
   String nameserverIp,
 ) async {
@@ -78,7 +183,7 @@ Future<List<InternetAddress>> _queryDnsARecordUdp(
     final serverAddress = InternetAddress(nameserverIp);
 
     socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-    final completer = Completer<List<InternetAddress>>();
+    final completer = Completer<List<_DnsARecord>>();
 
     socket.listen((RawSocketEvent event) {
       if (event == RawSocketEvent.read) {
@@ -94,10 +199,10 @@ Future<List<InternetAddress>> _queryDnsARecordUdp(
 
     return await completer.future.timeout(
       const Duration(seconds: 4),
-      onTimeout: () => const <InternetAddress>[],
+      onTimeout: () => const <_DnsARecord>[],
     );
   } catch (_) {
-    return const <InternetAddress>[];
+    return const <_DnsARecord>[];
   } finally {
     socket?.close();
   }
@@ -130,7 +235,7 @@ Uint8List _buildDnsAQuery(String host, int txId) {
   return builder.toBytes();
 }
 
-List<InternetAddress> _parseDnsAResponse(Uint8List data, int expectedTxId) {
+List<_DnsARecord> _parseDnsAResponse(Uint8List data, int expectedTxId) {
   if (data.length < 12) return const [];
   final bd = ByteData.sublistView(data);
   final txId = bd.getUint16(0, Endian.big);
@@ -163,13 +268,14 @@ List<InternetAddress> _parseDnsAResponse(Uint8List data, int expectedTxId) {
     if (offset > data.length) return const [];
   }
 
-  final results = <InternetAddress>[];
+  final results = <_DnsARecord>[];
   for (int i = 0; i < anCount; i++) {
     offset = skipName(offset);
     if (offset + 10 > data.length) break;
 
     final rType = bd.getUint16(offset, Endian.big);
     final rClass = bd.getUint16(offset + 2, Endian.big);
+    final ttl = bd.getUint32(offset + 4, Endian.big);
     final rdLength = bd.getUint16(offset + 8, Endian.big);
     offset += 10;
 
@@ -180,7 +286,7 @@ List<InternetAddress> _parseDnsAResponse(Uint8List data, int expectedTxId) {
       final ipStr = '${ipBytes[0]}.${ipBytes[1]}.${ipBytes[2]}.${ipBytes[3]}';
       final addr = InternetAddress.tryParse(ipStr);
       if (addr != null) {
-        results.add(addr);
+        results.add(_DnsARecord(addr, ttl));
       }
     }
     offset += rdLength;

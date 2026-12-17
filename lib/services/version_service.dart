@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
-import 'package:torrents_digger/database/get_settings_data.dart';
+import 'package:torrents_digger/network/http_client.dart';
 
 const String kAppFallbackVersion = 'v1.3.0+30';
 const String kGitLabTagsApiUrl =
@@ -75,82 +75,66 @@ class AppVersionNumber implements Comparable<AppVersionNumber> {
 ///
 /// Throws an exception on network failure.
 Future<int> checkNewUpdate() async {
-  final client = HttpClient();
-  client.connectionTimeout = const Duration(seconds: 8);
-
+  String responseBody;
   try {
-    String? responseBody;
-    try {
-      responseBody = await _fetchString(client, Uri.parse(kGitLabTagsApiUrl));
-    } catch (_) {
-      // Fallback to GitHub mirror tags API
-      try {
-        responseBody = await _fetchString(client, Uri.parse(kGitHubTagsApiUrl));
-      } catch (_) {
-        rethrow;
-      }
-    }
-
-    final dynamic decoded = jsonDecode(responseBody);
-    if (decoded is! List) {
-      throw const FormatException('Expected JSON array of tags');
-    }
-
-    final tagRegex = RegExp(r'^v?\d+\.\d+\.\d+\+\d+$');
-
-    String? latestValidTagName;
-    for (final item in decoded) {
-      if (item is Map && item['name'] is String) {
-        final name = item['name'] as String;
-        if (tagRegex.hasMatch(name.trim())) {
-          latestValidTagName = name.trim();
-          break;
-        }
-      }
-    }
-
-    if (latestValidTagName == null) {
-      throw Exception('No valid version tags found');
-    }
-
-    final currentVersion = await getAppCurrentVersion();
-
-    // If exact strings match, we are definitely on the latest version
-    if (latestValidTagName == currentVersion.trim()) {
-      return 1;
-    }
-
-    // Semantic comparison
-    final latestParsed = AppVersionNumber.tryParse(latestValidTagName);
-    final currentParsed = AppVersionNumber.tryParse(currentVersion);
-
-    if (latestParsed != null && currentParsed != null) {
-      if (latestParsed.isNewerThan(currentParsed)) {
-        return 0; // newer version available
-      } else {
-        return 1; // current version is equal or newer
-      }
-    }
-
-    // Fallback if parsing fails
-    return latestValidTagName != currentVersion.trim() ? 0 : 1;
-  } finally {
-    client.close();
+    responseBody = await _fetchString(kGitLabTagsApiUrl);
+  } catch (_) {
+    // Fallback to GitHub mirror tags API
+    responseBody = await _fetchString(kGitHubTagsApiUrl);
   }
+
+  final dynamic decoded = jsonDecode(responseBody);
+  if (decoded is! List) {
+    throw const FormatException('Expected JSON array of tags');
+  }
+
+  final tagRegex = RegExp(r'^v?\d+\.\d+\.\d+\+\d+$');
+
+  String? latestValidTagName;
+  for (final item in decoded) {
+    if (item is Map && item['name'] is String) {
+      final name = item['name'] as String;
+      if (tagRegex.hasMatch(name.trim())) {
+        latestValidTagName = name.trim();
+        break;
+      }
+    }
+  }
+
+  if (latestValidTagName == null) {
+    throw Exception('No valid version tags found');
+  }
+
+  final currentVersion = await getAppCurrentVersion();
+
+  // If exact strings match, we are definitely on the latest version
+  if (latestValidTagName == currentVersion.trim()) {
+    return 1;
+  }
+
+  // Semantic comparison
+  final latestParsed = AppVersionNumber.tryParse(latestValidTagName);
+  final currentParsed = AppVersionNumber.tryParse(currentVersion);
+
+  if (latestParsed != null && currentParsed != null) {
+    if (latestParsed.isNewerThan(currentParsed)) {
+      return 0; // newer version available
+    } else {
+      return 1; // current version is equal or newer
+    }
+  }
+
+  // Fallback if parsing fails
+  return latestValidTagName != currentVersion.trim() ? 0 : 1;
 }
 
-Future<String> _fetchString(HttpClient client, Uri uri) async {
-  final userAgent = await getAppUserAgent();
-  final request = await client.getUrl(uri);
-  request.followRedirects = true;
-  request.maxRedirects = 5;
-  request.headers.set(
-    HttpHeaders.userAgentHeader,
-    userAgent,
-  );
-  final response = await request.close().timeout(const Duration(seconds: 8));
+Future<String> _fetchString(String url) async {
+  final response = await sendHttpRequest(
+    url,
+    throwOnCloudflare: false,
+  ).timeout(const Duration(seconds: 8));
   if (response.statusCode >= 200 && response.statusCode < 300) {
-    return await response.transform(utf8.decoder).join();
+    return response.body;
   }
   throw HttpException('HTTP status ${response.statusCode}');
 }

@@ -29,7 +29,6 @@ dependencies:
 
   # H
   html: ^0.15.7
-  http: ^1.6.0
   hydrated_bloc: ^11.0.0
 
   # J
