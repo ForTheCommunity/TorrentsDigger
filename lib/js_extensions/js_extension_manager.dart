@@ -11,8 +11,14 @@ import 'package:torrents_digger/network/http_client.dart';
 
 const String kSavedJsRepoUrlKey = 'js_extension_repo_url';
 const String kFirstRunExtensionsPromptedKey = 'first_run_extensions_prompted';
+const String _kOfficialExtensionRepoBaseUrl =
+    'https://gitlab.com/ForTheCommunity/torrents_digger_extensions/-/raw/main/';
+const String _kOfficialExtensionRepoMirrorBaseUrl =
+    'https://raw.githubusercontent.com/ForTheCommunity/torrents_digger_extensions/main/';
 const String kOfficialExtensionRepoUrl =
-    'https://gitlab.com/testings552039/torrents_digger_extensions/-/raw/master/index.json';
+    '${_kOfficialExtensionRepoBaseUrl}index.json';
+const String kOfficialExtensionRepoMirrorUrl =
+    '${_kOfficialExtensionRepoMirrorBaseUrl}index.json';
 
 class LoadedJsExtension {
   final JsExtension record;
@@ -231,11 +237,8 @@ class JsExtensionManager {
     if (uri == null || !uri.hasScheme) {
       throw Exception('Invalid URL: $trimmed');
     }
-    final response = await sendHttpRequest(trimmed, throwOnCloudflare: false);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('HTTP ${response.statusCode} while fetching $trimmed');
-    }
-    return await installFromScript(response.body, sourceUrl: trimmed);
+    final fetched = await _fetchWithMirrorFallback(trimmed);
+    return await installFromScript(fetched.body, sourceUrl: trimmed);
   }
 
   /// Opens a file picker for `.js` files and installs the chosen script.
@@ -296,12 +299,11 @@ class JsExtensionManager {
     if (trimmed.isEmpty) {
       throw Exception('Repository URL cannot be empty.');
     }
-    final response = await sendHttpRequest(trimmed, throwOnCloudflare: false);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('HTTP ${response.statusCode} while fetching repository');
-    }
-
-    final decoded = jsonDecode(response.body);
+    final fetched = await _fetchWithMirrorFallback(
+      trimmed,
+      errorLabel: 'fetching repository',
+    );
+    final decoded = jsonDecode(fetched.body);
     final List rawList;
     if (decoded is List) {
       rawList = decoded;
@@ -315,7 +317,7 @@ class JsExtensionManager {
       );
     }
 
-    final repoUri = Uri.parse(trimmed);
+    final repoUri = Uri.parse(fetched.effectiveUrl);
     final items = <JsRepoExtensionItem>[];
     for (final raw in rawList) {
       if (raw is! Map) continue;
@@ -349,6 +351,46 @@ class JsExtensionManager {
       return saved.trim();
     }
     return kOfficialExtensionRepoUrl;
+  }
+
+  /// Fetches [url], falling back to the GitHub mirror when requesting a file
+  /// from the official GitLab extensions repository.
+  Future<({String body, String effectiveUrl})> _fetchWithMirrorFallback(
+    String url, {
+    String? errorLabel,
+  }) async {
+    final label = errorLabel ?? 'fetching $url';
+    final mirrorUrl = url.startsWith(_kOfficialExtensionRepoBaseUrl)
+        ? url.replaceFirst(
+            _kOfficialExtensionRepoBaseUrl,
+            _kOfficialExtensionRepoMirrorBaseUrl,
+          )
+        : null;
+
+    Object? primaryError;
+    try {
+      final response = await sendHttpRequest(url, throwOnCloudflare: false);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return (body: response.body, effectiveUrl: url);
+      }
+      primaryError = Exception('HTTP ${response.statusCode} while $label');
+    } catch (e) {
+      primaryError = e;
+    }
+
+    if (mirrorUrl != null) {
+      final mirrorResponse = await sendHttpRequest(
+        mirrorUrl,
+        throwOnCloudflare: false,
+      );
+      if (mirrorResponse.statusCode >= 200 &&
+          mirrorResponse.statusCode < 300) {
+        return (body: mirrorResponse.body, effectiveUrl: mirrorUrl);
+      }
+      throw Exception('HTTP ${mirrorResponse.statusCode} while $label');
+    }
+
+    throw primaryError;
   }
 
   static bool isVersionNewer(String remote, String local) {
