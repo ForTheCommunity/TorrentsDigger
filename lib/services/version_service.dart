@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:torrents_digger/network/http_client.dart';
 
-const String kAppFallbackVersion = 'v1.3.0+30';
+const String kAppFallbackVersion = 'v1.3.1+31';
 const String kGitLabTagsApiUrl =
     'https://gitlab.com/api/v4/projects/73090806/repository/tags';
 const String kGitHubTagsApiUrl =

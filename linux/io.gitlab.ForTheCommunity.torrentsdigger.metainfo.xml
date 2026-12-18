@@ -41,7 +41,6 @@
     <li>Default Trackers Lists : User can Select a Default Trackers List and that trackers List will be added to magnet links.</li>
     <li>Custom Listings : There are numbers of Custom Listings that shows certain types of torrents. (Like Trending , Latests, etc.)</li>
     <li>Multiple Themes.</li>
-    <li>Proxy Support : User can use Proxy to route Traffic. Supported Proxy Protocols -&gt; ( HTTP, HTTPS, SOCKS4 &amp; SOCKS5. )</li>
     <li>Database Import/Export : User can Export and Import App Database.</li>
     <li>Cross Platform ( Available for Android, Windows &amp; Linux ).</li>
     </ul>
@@ -69,7 +68,7 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.3.0" date="2026-11-08">
+    <release version="1.3.1" date="2026-12-18">
       <url type="details">https://gitlab.com/ForTheCommunity/torrentsdigger/-/blob/main/CHANGELOG.md</url>
     </release>
   </releases>
