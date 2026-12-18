@@ -234,10 +234,11 @@ publish_github_release:
     - set -euo pipefail
     - apk add --no-cache github-cli
     - |
-      if [ -z "${GITHUB_TOKEN:-}" ]; then
-        echo "ERROR: GITHUB_TOKEN CI/CD variable is not set!"
+      if [ -z "${Gitlab2GithubBinariesMirrorPATToken:-}" ]; then
+        echo "ERROR: Gitlab2GithubBinariesMirrorPATToken CI/CD variable is not set!"
         exit 1
       fi
+      export GH_TOKEN="${Gitlab2GithubBinariesMirrorPATToken}"
 
       case "$CI_COMMIT_TAG" in
         beta-v*)
