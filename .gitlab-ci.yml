@@ -1,378 +1,258 @@
 stages:
   - build
-  - package_release
   - release
 
-build_android_binaries:
-  stage: build
-  image: forthecommunity/flutter:3.47.9
+variables:
+  FLUTTER_VERSION: "3.50.3"
+  FLUTTER_IMAGE: "forthecommunity/flutter:3.50.3"
+  GLAB_VERSION: "1.74.0"
+  GITHUB_REPO: "ForTheCommunity/TorrentsDigger"
+
+.build_rules:
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/'
+    - if: '$CI_COMMIT_TAG =~ /^beta-v/'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+.tag_release_rules:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/'
+    - if: '$CI_COMMIT_TAG =~ /^beta-v/'
+
+
+# Android APKs (Universal + Split-per-ABI)
+build_android:
+  stage: build
+  image: $FLUTTER_IMAGE
+  extends: .build_rules
   script:
-    # Install Rust
-    - apt update -y && apt upgrade -y
-    - apt install -y curl git wget unzip
-    - curl https://sh.rustup.rs -sSf | sh -s -- -y
-    - source "$HOME/.cargo/env"
+    - set -euo pipefail
+    - apt-get update -y && apt-get install -y curl git wget unzip
 
-    # Creating essential dirs
+    # Download signing keystore from GitLab Secure Files
+    - wget -q "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_amd64.deb"
+    - apt-get install -y "./glab_${GLAB_VERSION}_linux_amd64.deb"
+    - glab auth login --job-token "$CI_JOB_TOKEN" --hostname "$CI_SERVER_FQDN" --api-protocol "$CI_SERVER_PROTOCOL"
+    - glab -R "$CI_PROJECT_PATH" securefile download --all --output-dir .secure_files
+    - |
+      KEYSTORE_FILE=$(find "$CI_PROJECT_DIR/.secure_files" -maxdepth 2 \( -name "*.jks" -o -name "*.keystore" \) | head -n 1)
+      if [ -z "$KEYSTORE_FILE" ]; then
+        echo "ERROR: No .jks or .keystore file found in GitLab Secure Files!"
+        exit 1
+      fi
+      export FTC_TD_KEYSTORE_PATH="$KEYSTORE_FILE"
+
     - mkdir -p releases
+    - APP_NAME=$(grep '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr '-' '_' | tr -d '\r')
+    - APP_VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
 
-    # Downloading & installing gitlab cli tool
-    - wget https://gitlab.com/gitlab-org/cli/-/releases/v1.74.0/downloads/glab_1.74.0_linux_amd64.deb
-    - apt install ./glab_1.74.0_linux_amd64.deb
-    # Logging in
-    - glab auth login --job-token $CI_JOB_TOKEN --hostname $CI_SERVER_FQDN --api-protocol $CI_SERVER_PROTOCOL
-    # Downloading signing key store.
-    - glab -R $CI_PROJECT_PATH securefile download --all
-    - export FTC_TD_KEYSTORE_PATH="$CI_PROJECT_DIR/ftc_torrents_digger.jks"
-
-    # Get app name and version
-    - export APP_NAME=$(grep 'name:' pubspec.yaml | head -1 | awk '{print $2}' | sed 's/-/_/g' | sed 's/\r//g')
-    - export APP_VERSION=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | sed 's/\r//g')
-
-    # Checksum File
-    - export ANDROID_CHECKSUM_FILENAME="Android_Binaries_sha256_Checksums.txt"
-
-    # Setting Apk Name according to cpu architectures
-    - export UNIVERSAL_APK_NAME="${APP_NAME}_${APP_VERSION}_universal.apk"
-    - export ARMEABI_V7A_APK_NAME="${APP_NAME}_${APP_VERSION}_armeabi-v7a.apk"
-    - export ARM64_V8A_APK_NAME="${APP_NAME}_${APP_VERSION}_arm64-v8a.apk"
-    - export X86_64_APK_NAME="${APP_NAME}_${APP_VERSION}_x86_64.apk"
-
-    # Creating releases dir
-    - mkdir -p releases
     - flutter pub get
-    - dart run build_runner build # [Freezed]
+    - dart run build_runner build --delete-conflicting-outputs
 
     # Universal APK
     - flutter build apk --release
-    # moving to releases dir
-    - mv build/app/outputs/flutter-apk/app-release.apk releases
-    # Rename APK
-    - mv releases/app-release.apk releases/$UNIVERSAL_APK_NAME
-    # Generate SHA256
-    - sha256sum releases/$UNIVERSAL_APK_NAME > releases/$ANDROID_CHECKSUM_FILENAME
+    - mv build/app/outputs/flutter-apk/app-release.apk "releases/${APP_NAME}_${APP_VERSION}_universal.apk"
 
-    # APK Per ABI
+    # Split-per-ABI APKs
     - flutter build apk --release --split-per-abi
-    # ARMEABI-V7A APK
-    # moving to releases dir
-    - mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk releases
-    # Rename APK
-    - mv releases/app-armeabi-v7a-release.apk releases/$ARMEABI_V7A_APK_NAME
-    # Generate SHA256
-    - sha256sum releases/$ARMEABI_V7A_APK_NAME >> releases/$ANDROID_CHECKSUM_FILENAME
-    # ARM64-V8A APK
-    # moving to releases dir
-    - mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk releases
-    # Rename APK
-    - mv releases/app-arm64-v8a-release.apk releases/$ARM64_V8A_APK_NAME
-    # Generate SHA256
-    - sha256sum releases/$ARM64_V8A_APK_NAME >> releases/$ANDROID_CHECKSUM_FILENAME
-    # X86_64 APK
-    # moving to releases dir
-    - mv build/app/outputs/flutter-apk/app-x86_64-release.apk releases
-    # Rename APK
-    - mv releases/app-x86_64-release.apk releases/$X86_64_APK_NAME
-    # Generate SHA256
-    - sha256sum releases/$X86_64_APK_NAME >> releases/$ANDROID_CHECKSUM_FILENAME
-
-    # Export variables for Release Job
-    - echo "UNIVERSAL_APK_NAME=${UNIVERSAL_APK_NAME}" >> android.env
-    - echo "ARMEABI_V7A_APK_NAME=${ARMEABI_V7A_APK_NAME}" >> android.env
-    - echo "ARM64_V8A_APK_NAME=${ARM64_V8A_APK_NAME}" >> android.env
-    - echo "X86_64_APK_NAME=${X86_64_APK_NAME}" >> android.env
-    - echo "ANDROID_CHECKSUM_FILENAME=$ANDROID_CHECKSUM_FILENAME" >> android.env
+    - mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "releases/${APP_NAME}_${APP_VERSION}_armeabi-v7a.apk"
+    - mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "releases/${APP_NAME}_${APP_VERSION}_arm64-v8a.apk"
+    - mv build/app/outputs/flutter-apk/app-x86_64-release.apk "releases/${APP_NAME}_${APP_VERSION}_x86_64.apk"
 
   artifacts:
-    expire_in: 1 hour
+    expire_in: 2 hours
     paths:
-      - releases
-      - android.env
-    reports:
-      dotenv: android.env
+      - releases/
 
-build_appimage:
+
+# Linux (Tarball Bundle + AppImage)
+build_linux:
   stage: build
-  image: forthecommunity/flutter:3.47.9
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/
+  image: $FLUTTER_IMAGE
+  extends: .build_rules
   script:
-    # Install Rust
-    - apt update -y && apt upgrade -y
-    - apt install -y curl git wget unzip
-    - curl https://sh.rustup.rs -sSf | sh -s -- -y
-    - source "$HOME/.cargo/env"
+    - set -euo pipefail
+    - apt-get update -y
+    - apt-get install -y curl git wget unzip xz-utils zip libglu1-mesa build-essential libgtk-3-dev libwebkit2gtk-4.1-dev clang lld llvm cmake ninja-build pkg-config liblzma-dev file
 
-    # Creating essential dirs
-    - mkdir -p releases
+    - mkdir -p releases build_deps_dir
+    - APP_NAME=$(grep '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr '-' '_' | tr -d '\r')
+    - APP_VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
 
-    # Creating AppImage
-    # Grepping App Name & Version.
-    - export APP_NAME=$(grep 'name:' pubspec.yaml | head -1 | awk '{print $2}' | sed 's/-/_/g' | sed 's/\r//g')
-    - export APPIMAGE_VERSION=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | sed 's/\r//g')
-    - export NEW_APPIMAGE_NAME="${APP_NAME}_${APPIMAGE_VERSION}_x86_64_linux.AppImage"
-
-    # Checksum File
-    - export APPIMAGE_CHECKSUM_FILENAME="AppImage_sha256_Checksum.txt"
-
-    # Build AppImage
-    # installing dependencies
-    - apt-get install curl git unzip xz-utils zip libglu1-mesa build-essential libgtk-3-dev libwebkit2gtk-4.1-dev clang lld llvm cmake ninja-build pkg-config liblzma-dev -y
-    - apt install file fuse -y
-    # creating temporary dir for downloading/saving appimagetool and this is ignored in VCS.
-    # Downloading AppImageToolKit
-    - wget -P build_deps_dir -nc https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-    - chmod +x build_deps_dir/appimagetool-x86_64.AppImage
-    # Flutter Build release for linux
     - flutter config --enable-linux-desktop
-    - dart run build_runner build
     - flutter pub get
+    - dart run build_runner build --delete-conflicting-outputs
     - flutter build linux --release
-    # Copying release bundle to AppDir
+
+    # 1. Linux .tar.gz bundle
+    - mkdir -p "dist/${APP_NAME}"
+    - cp -r build/linux/x64/release/bundle/* "dist/${APP_NAME}/"
+    - tar -czf "releases/${APP_NAME}_${APP_VERSION}_x86_64_linux.tar.gz" -C dist "${APP_NAME}"
+
+    # 2. AppImage (APPIMAGE_EXTRACT_AND_RUN=1 avoids requiring FUSE in Docker)
+    - wget -q -P build_deps_dir -nc https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+    - chmod +x build_deps_dir/appimagetool-x86_64.AppImage
+    - rm -rf AppImage/AppDir/usr/bin
     - mkdir -p AppImage/AppDir/usr/bin
     - cp -r build/linux/x64/release/bundle/* AppImage/AppDir/usr/bin/
     - chmod +x AppImage/AppDir/AppRun
-    - ARCH=x86_64 ./build_deps_dir/appimagetool-x86_64.AppImage AppImage/AppDir $NEW_APPIMAGE_NAME
-    - mv $NEW_APPIMAGE_NAME releases/
-    - sha256sum releases/$NEW_APPIMAGE_NAME >> releases/$APPIMAGE_CHECKSUM_FILENAME
-
-    # Save .env for release job
-    - echo "NEW_APPIMAGE_NAME=$NEW_APPIMAGE_NAME" >> appimage.env
-    - echo "APPIMAGE_CHECKSUM_FILENAME=$APPIMAGE_CHECKSUM_FILENAME" >> appimage.env
+    - APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./build_deps_dir/appimagetool-x86_64.AppImage AppImage/AppDir "releases/${APP_NAME}_${APP_VERSION}_x86_64_linux.AppImage"
 
   artifacts:
-    expire_in: 1 hour
+    expire_in: 2 hours
     paths:
-      - releases
-      - appimage.env
-    reports:
-      dotenv: appimage.env
+      - releases/
 
+
+# Linux Flatpak
 build_flatpak:
   stage: build
   image: ubuntu:latest
+  extends: .build_rules
   variables:
     DEBIAN_FRONTEND: noninteractive
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/
   script:
+    - set -euo pipefail
     - mkdir -p releases
+    - APP_NAME=$(grep '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr '-' '_' | tr -d '\r')
+    - APP_VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
+    - FLATPAK_FILENAME="${APP_NAME}_${APP_VERSION}.flatpak"
 
-    # Grepping App Name & Version.
-    - export APP_NAME=$(grep 'name:' pubspec.yaml | head -1 | awk '{print $2}' | sed 's/-/_/g' | sed 's/\r//g')
-    - export APP_VERSION=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | sed 's/\r//g')
-    - export FLATPAK_FILENAME="${APP_NAME}_${APP_VERSION}.flatpak"
+    - apt-get update -y
+    - apt-get install -y flatpak flatpak-builder git curl
+    - apt-get clean && rm -rf /var/lib/apt/lists/*
 
-    # Checksum File
-    - export FLATPAK_CHECKSUM_FILENAME="Flatpak_sha256_Checksum.txt"
-
-    # Installing flatpak, flatpak-builder & git.
-    - apt update -y
-    - apt install -y flatpak flatpak-builder git curl
-    - apt clean && rm -rf /var/lib/apt/lists/*
-    # Adding Flathub Repo.
     - flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-    # Installing GNOME Platform.
-    - flatpak install flathub org.gnome.Platform//50 -y
-    # Installing GNOME SDK.
-    - flatpak install flathub org.gnome.Sdk//50 -y
-    # Installing Rust Stable Latest
-    - flatpak install org.freedesktop.Sdk.Extension.rust-stable//25.08 -y
-    # Installing Free Desktop LLVM.
-    - flatpak install flathub org.freedesktop.Sdk.Extension.llvm20//25.08 -y
+    - flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50 org.freedesktop.Sdk.Extension.llvm20//25.08 org.freedesktop.Sdk.Extension.rust-stable//25.08 -y
+
     - cd flatpak
-    # Ensure flatpak builds the current release commit
     - 'sed -i "s/commit: .*/commit: $CI_COMMIT_SHA/" io.gitlab.ForTheCommunity.torrentsdigger.yml'
-    # Building App
     - flatpak-builder --install-deps-from=flathub --repo=repo --force-clean --disable-cache build-dir io.gitlab.ForTheCommunity.torrentsdigger.yml
-    # Packaging .flatpak file
-    - flatpak build-bundle repo $FLATPAK_FILENAME io.gitlab.ForTheCommunity.torrentsdigger
-    - mv $FLATPAK_FILENAME ../releases/
-    - cd ..
-    - sha256sum releases/$FLATPAK_FILENAME >> releases/$FLATPAK_CHECKSUM_FILENAME
-
-    # Save .env for release job
-    - echo "FLATPAK_FILENAME=$FLATPAK_FILENAME" >> flatpak.env
-    - echo "FLATPAK_CHECKSUM_FILENAME=$FLATPAK_CHECKSUM_FILENAME" >> flatpak.env
+    - flatpak build-bundle repo "$CI_PROJECT_DIR/releases/$FLATPAK_FILENAME" io.gitlab.ForTheCommunity.torrentsdigger
 
   artifacts:
-    expire_in: 1 hour
+    expire_in: 2 hours
     paths:
-      - releases
-      - flatpak.env
-    reports:
-      dotenv: flatpak.env
+      - releases/
 
-build_linux_bundle:
+
+# Windows Installer
+build_windows:
   stage: build
-  image: forthecommunity/flutter:3.47.9
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/
+  tags:
+    - saas-windows-medium-amd64
+  extends: .build_rules
   script:
-    # Install Rust
-    - apt update -y && apt upgrade -y
-    - apt install -y curl git wget unzip
-    - curl https://sh.rustup.rs -sSf | sh -s -- -y
-    - source "$HOME/.cargo/env"
+    - $ErrorActionPreference = "Stop"
+    - New-Item -ItemType Directory -Force -Path releases | Out-Null
 
-    # Creating essential dirs
-    - mkdir -p releases
+    # Install Inno Setup and exact Flutter version
+    - choco install innosetup --confirm --no-progress
+    - git clone --depth 1 --branch "$env:FLUTTER_VERSION" https://github.com/flutter/flutter.git C:\flutter
+    - $env:PATH = "C:\flutter\bin;C:\Program Files (x86)\Inno Setup 6;$env:PATH"
 
-    # Grepping App Name & Version
-    - export APP_NAME=$(grep 'name:' pubspec.yaml | head -1 | awk '{print $2}' | sed 's/-/_/g' | sed 's/\r//g')
-    - export APP_VERSION=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | sed 's/\r//g')
-    - export LINUX_BUNDLE_NAME="${APP_NAME}_${APP_VERSION}_x86_64_linux.tar.gz"
-
-    # Checksum File
-    - export LINUX_BUNDLE_CHECKSUM_FILENAME="Linux_Bundle_sha256_Checksum.txt"
-
-    # Install Linux build dependencies
-    - apt-get install curl git unzip xz-utils zip libglu1-mesa build-essential libgtk-3-dev libwebkit2gtk-4.1-dev clang lld llvm cmake ninja-build pkg-config liblzma-dev -y
-
-    # Flutter Build release for linux
-    - flutter config --enable-linux-desktop
-    - dart run build_runner build
+    - flutter config --no-analytics --enable-windows-desktop
     - flutter pub get
-    - flutter build linux --release
+    - dart run build_runner build --delete-conflicting-outputs
+    - flutter build windows --release
 
-    # Package Linux bundle
-    - mkdir -p "dist/${APP_NAME}"
-    - cp -r build/linux/x64/release/bundle/* "dist/${APP_NAME}/"
-    - tar -czf "releases/${LINUX_BUNDLE_NAME}" -C dist "${APP_NAME}"
-    - sha256sum releases/$LINUX_BUNDLE_NAME >> releases/$LINUX_BUNDLE_CHECKSUM_FILENAME
-
-    # Save .env for release job
-    - echo "LINUX_BUNDLE_NAME=$LINUX_BUNDLE_NAME" >> linux_bundle.env
-    - echo "LINUX_BUNDLE_CHECKSUM_FILENAME=$LINUX_BUNDLE_CHECKSUM_FILENAME" >> linux_bundle.env
+    # Build Inno Setup installer
+    - $APP_VERSION = ((Get-Content pubspec.yaml | Select-String -Pattern '^version:' | Select-Object -First 1).Line -split '\s+')[1].Split('+')[0].Trim()
+    - iscc.exe "windows\installer.iss" "/DAppVersion=$APP_VERSION"
+    - Copy-Item -Path "installers\*.exe" -Destination "releases\" -Force
 
   artifacts:
-    expire_in: 1 hour
+    expire_in: 2 hours
     paths:
-      - releases
-      - linux_bundle.env
-    reports:
-      dotenv: linux_bundle.env
+      - releases/
 
-fetch_windows_and_unify_release:
-  stage: package_release
-  image: debian:bookworm-slim
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/
+
+# Unify Checksums & Publish GitLab Release (Generic Package Registry)
+publish_gitlab_release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  extends: .tag_release_rules
   needs:
-    - job: build_android_binaries
+    - job: build_android
       artifacts: true
-    - job: build_appimage
+    - job: build_linux
       artifacts: true
     - job: build_flatpak
       artifacts: true
-    - job: build_linux_bundle
+    - job: build_windows
       artifacts: true
   script:
-    - apt update -y && apt install -y curl
-    - mkdir -p releases
+    - set -euo pipefail
+    - apk add --no-cache curl jq coreutils
+    - cd releases
+    - rm -f SHA256SUMS.txt
+    - sha256sum * | sort -k2 > SHA256SUMS.txt
+    - cat SHA256SUMS.txt
 
-    # GitHub release info for Windows
-    - export GITHUB_REPO="${GITHUB_REPO:-ForTheCommunity/torrentsdigger}"
-    - export GITHUB_RELEASE_URL="https://github.com/${GITHUB_REPO}/releases/download/${CI_COMMIT_TAG}"
-    - echo "Fetching Windows release from ${GITHUB_RELEASE_URL}..."
-
-    # Polling GitHub Release for Windows installer and checksum (every 1 min up to 10 mins)
-    - MAX_ATTEMPTS=10
-    - ATTEMPT=0
-    - WINDOWS_EXE=""
+    - PACKAGE_VERSION="${CI_COMMIT_TAG#v}"
+    - PACKAGE_VERSION_ENCODED=$(printf '%s' "$PACKAGE_VERSION" | sed 's/+/%2B/g')
+    - BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/torrents_digger/${PACKAGE_VERSION_ENCODED}"
 
     - |
-      while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
-        HTTP_STATUS=$(curl -sL -w "%{http_code}" -o "releases/windows_checksum.txt" "${GITHUB_RELEASE_URL}/checksum_sha256.txt")
-        if [ "$HTTP_STATUS" -eq 200 ] && [ -s "releases/windows_checksum.txt" ]; then
-          WINDOWS_EXE=$(awk '{print $2}' releases/windows_checksum.txt | tr -d '\r' | sed 's|.*/||')
-          echo "Found Windows checksum for $WINDOWS_EXE on GitHub. Downloading binary..."
-          curl -sL -f -o "releases/${WINDOWS_EXE}" "${GITHUB_RELEASE_URL}/${WINDOWS_EXE}"
-          if [ -f "releases/${WINDOWS_EXE}" ] && [ -s "releases/${WINDOWS_EXE}" ]; then
-            echo "Successfully downloaded Windows installer: ${WINDOWS_EXE}"
-            break
-          fi
-        fi
-        ATTEMPT=$((ATTEMPT + 1))
-        if [ $ATTEMPT -lt $MAX_ATTEMPTS ]; then
-          echo "Attempt $ATTEMPT/$MAX_ATTEMPTS: Windows release not ready on GitHub yet. Rechecking in 1 minute..."
-          sleep 60
-        fi
+      set --
+      for file in *; do
+        [ -f "$file" ] || continue
+        echo "Uploading $file to GitLab Package Registry..."
+        curl --fail --silent --show-error \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "$file" \
+          "${BASE_URL}/${file}"
+        set -- "$@" --assets-link "{\"name\":\"${file}\",\"url\":\"${BASE_URL}/${file}\"}"
       done
 
+      case "$CI_COMMIT_TAG" in
+        beta-v*) RELEASE_NAME="Beta ${CI_COMMIT_TAG}" ;;
+        *) RELEASE_NAME="Release ${CI_COMMIT_TAG}" ;;
+      esac
+
+      release-cli create \
+        --name "${RELEASE_NAME}" \
+        --tag-name "${CI_COMMIT_TAG}" \
+        --description "Automated GitLab CI/CD release (Android, Linux, Flatpak, AppImage, Windows) for ${CI_COMMIT_TAG}" \
+        "$@"
+
+  artifacts:
+    expire_in: 1 hour
+    paths:
+      - releases/
+
+
+# Publish Unified Release to GitHub
+publish_github_release:
+  stage: release
+  image: alpine:latest
+  extends: .tag_release_rules
+  needs:
+    - job: publish_gitlab_release
+      artifacts: true
+  script:
+    - set -euo pipefail
+    - apk add --no-cache github-cli
     - |
-      if [ -z "$WINDOWS_EXE" ] || [ ! -s "releases/${WINDOWS_EXE}" ]; then
-        echo "Error: Windows release was not ready on GitHub after 10 minutes."
+      if [ -z "${GITHUB_TOKEN:-}" ]; then
+        echo "ERROR: GITHUB_TOKEN CI/CD variable is not set!"
         exit 1
       fi
 
-    # Unify all checksums into a single clean SHA256SUMS.txt
-    - |
-      cat \
-        releases/*Android*Checksum*.txt \
-        releases/*AppImage*Checksum*.txt \
-        releases/*Flatpak*Checksum*.txt \
-        releases/*Linux*Bundle*Checksum*.txt \
-        releases/windows_checksum.txt \
-        | sed 's| releases/| |' | sed 's|releases/||' | tr -d '\r' > releases/SHA256SUMS.txt
-
-    - echo "Unified checksum file content:"
-    - cat releases/SHA256SUMS.txt
-    - rm -f releases/*checksum*.txt releases/*Checksum*.txt
-
-    # Export variables for Release Job
-    - cat android.env appimage.env flatpak.env linux_bundle.env >> unified_release.env
-    - echo "WINDOWS_INSTALLER_NAME=${WINDOWS_EXE}" >> unified_release.env
-
-  artifacts:
-    paths:
-      - releases
-      - unified_release.env
-    reports:
-      dotenv: unified_release.env
-
-create-release:
-  stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
-  needs:
-    - job: fetch_windows_and_unify_release
-      artifacts: true
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/
-  script:
-    - echo "Creating release for $CI_COMMIT_TAG"
-  release:
-    tag_name: "$CI_COMMIT_TAG"
-    name: "Release $CI_COMMIT_TAG"
-    description: "Automated GitLab CI/CD release for version $CI_COMMIT_TAG"
-    assets:
-      links:
-        # Android Universal Apk
-        - name: "$UNIVERSAL_APK_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$UNIVERSAL_APK_NAME?job=fetch_windows_and_unify_release"
-        # Android armeabi-v7a-release
-        - name: "$ARMEABI_V7A_APK_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$ARMEABI_V7A_APK_NAME?job=fetch_windows_and_unify_release"
-        # Android arm64-v8a-release
-        - name: "$ARM64_V8A_APK_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$ARM64_V8A_APK_NAME?job=fetch_windows_and_unify_release"
-        # Android x86_64-release
-        - name: "$X86_64_APK_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$X86_64_APK_NAME?job=fetch_windows_and_unify_release"
-        # AppImage
-        - name: "$NEW_APPIMAGE_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$NEW_APPIMAGE_NAME?job=fetch_windows_and_unify_release"
-        # Flatpak
-        - name: "$FLATPAK_FILENAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$FLATPAK_FILENAME?job=fetch_windows_and_unify_release"
-        # Linux Bundle
-        - name: "$LINUX_BUNDLE_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$LINUX_BUNDLE_NAME?job=fetch_windows_and_unify_release"
-        # Windows Installer
-        - name: "$WINDOWS_INSTALLER_NAME"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/$WINDOWS_INSTALLER_NAME?job=fetch_windows_and_unify_release"
-        # Unified SHA-256 Checksums (Android, Linux, Windows)
-        - name: "SHA256SUMS.txt"
-          url: "https://gitlab.com/$CI_PROJECT_PATH/-/jobs/artifacts/$CI_COMMIT_REF_NAME/raw/releases/SHA256SUMS.txt?job=fetch_windows_and_unify_release"
+      case "$CI_COMMIT_TAG" in
+        beta-v*)
+          RELEASE_NAME="Beta ${CI_COMMIT_TAG}"
+          gh release create "${CI_COMMIT_TAG}" releases/* \
+            --repo "${GITHUB_REPO}" \
+            --title "${RELEASE_NAME}" \
+            --prerelease \
+            --generate-notes
+          ;;
+        *)
+          RELEASE_NAME="Release ${CI_COMMIT_TAG}"
+          gh release create "${CI_COMMIT_TAG}" releases/* \
+            --repo "${GITHUB_REPO}" \
+            --title "${RELEASE_NAME}" \
+            --generate-notes
+          ;;
+      esac
