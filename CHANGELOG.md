@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1] - 2026-12-18
+- Switched from pre-built torrent sources to external extensions.
+- Add a new app icon across all platforms, including Android adaptive icon and Material You monochrome themed icon support.
+- Settings and Cloudflare clearance cookies will not pollute app database.
+- Dropped the custom Proxy & DNS feature due to cross-platform WebView compatibility limitations.
+- Fixed other issues & bugs.
+- Added Developer Mode for easier debugging and issue reporting.
+
 ## [1.3.0] - 2026-11-08
 - Added new torrent sources: 1337x, TheRARBG, YTS, and SubsPlease (with custom listings).
 - Added Source Management settings: enable/disable individual sources and toggle NSFW sources.
