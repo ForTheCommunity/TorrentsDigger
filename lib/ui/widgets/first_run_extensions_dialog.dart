@@ -165,40 +165,73 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
   @override
   Widget build(BuildContext context) {
     final textColor = context.appColors.generalTextColor;
+    final screenSize = MediaQuery.sizeOf(context);
+    final isCompact = screenSize.width < 480;
+    final chipStyle = const TextStyle(fontSize: 12);
 
     return AlertDialog(
       backgroundColor: context.appColors.cardColor,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 14 : 40,
+        vertical: isCompact ? 16 : 24,
+      ),
+      titlePadding: EdgeInsets.fromLTRB(
+        isCompact ? 16 : 24,
+        isCompact ? 16 : 20,
+        isCompact ? 16 : 24,
+        8,
+      ),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 16 : 24,
+        vertical: 4,
+      ),
+      actionsPadding: EdgeInsets.fromLTRB(
+        isCompact ? 12 : 20,
+        8,
+        isCompact ? 12 : 20,
+        isCompact ? 12 : 16,
+      ),
       title: Row(
         children: [
           Icon(
             Icons.extension_outlined,
+            size: isCompact ? 20 : 24,
             color: context.appColors.settingsIconsColor,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Install Torrent Extensions',
-              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: textColor,
+                fontWeight: FontWeight.bold,
+                fontSize: isCompact ? 17 : 20,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
       ),
       content: SizedBox(
         width: 560,
-        child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: screenSize.height * (isCompact ? 0.68 : 0.6),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 'Torrents Digger uses external extensions for sources. '
-                'Choose which extensions to install from the official index:',
+                'Choose which to install from the official index:',
                 style: TextStyle(
                   color: textColor.withValues(alpha: 0.85),
-                  fontSize: 13,
+                  fontSize: isCompact ? 12.5 : 13,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               if (_isInstalling) ...[
                 LinearProgressIndicator(
                   value: _installTotal > 0 ? _installDone / _installTotal : null,
@@ -214,41 +247,45 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                   child: Center(child: CircularProgressIndicator()),
                 ),
               ] else if (_errorMessage != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.redAccent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.redAccent.withValues(alpha: 0.4),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: Colors.redAccent.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Could not load the official extension index:',
+                            style: TextStyle(
+                              color: textColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ElevatedButton.icon(
+                            onPressed: _fetchIndex,
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Could not load the official extension index:',
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _errorMessage!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ElevatedButton.icon(
-                        onPressed: _fetchIndex,
-                        icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('Retry'),
-                      ),
-                    ],
                   ),
                 ),
               ] else if (_items.isEmpty) ...[
@@ -258,26 +295,35 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                 ),
               ] else ...[
                 Wrap(
-                  spacing: 8,
+                  spacing: 6,
                   runSpacing: 6,
                   children: [
                     ActionChip(
-                      label: const Text('Select Clean', style: TextStyle(fontSize: 12)),
+                      label: Text('Select Clean', style: chipStyle),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                       onPressed: _selectClean,
                     ),
                     ActionChip(
-                      label: const Text('Select All', style: TextStyle(fontSize: 12)),
+                      label: Text('Select All', style: chipStyle),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                       onPressed: _selectAll,
                     ),
                     ActionChip(
-                      label: const Text('Clear', style: TextStyle(fontSize: 12)),
+                      label: Text('Clear', style: chipStyle),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                       onPressed: _clearSelection,
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
+                Divider(height: 1, color: textColor.withValues(alpha: 0.12)),
+                Flexible(
                   child: ListView.builder(
                     shrinkWrap: true,
                     itemCount: _items.length,
@@ -287,6 +333,7 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                       final alreadyInstalled = _installedKeys.contains(item.key);
                       return CheckboxListTile(
                         dense: true,
+                        visualDensity: const VisualDensity(vertical: -2),
                         contentPadding: EdgeInsets.zero,
                         value: checked,
                         onChanged: (val) {
@@ -308,6 +355,7 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13.5,
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (item.isNsfw) ...[
@@ -347,6 +395,8 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                                 item.description!.isNotEmpty
                             ? Text(
                                 item.description!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: textColor.withValues(alpha: 0.7),
                                   fontSize: 11.5,
@@ -357,25 +407,50 @@ class _FirstRunExtensionsDialogState extends State<FirstRunExtensionsDialog> {
                     },
                   ),
                 ),
+                Divider(height: 1, color: textColor.withValues(alpha: 0.12)),
               ],
             ],
           ),
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _isInstalling ? null : _openExtensionManager,
-          child: const Text('Extension Manager'),
-        ),
-        TextButton(
-          onPressed: _isInstalling ? null : _skipSetup,
-          child: const Text('Skip'),
-        ),
-        ElevatedButton(
-          onPressed: (_isInstalling || _isLoadingIndex || _selectedKeys.isEmpty)
-              ? null
-              : _installSelected,
-          child: Text('Install (${_selectedKeys.length})'),
+        Row(
+          children: [
+            TextButton(
+              onPressed: _isInstalling ? null : _openExtensionManager,
+              style: isCompact
+                  ? TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                    )
+                  : null,
+              child: Text(isCompact ? 'Manager' : 'Extension Manager'),
+            ),
+            const Spacer(),
+            TextButton(
+              onPressed: _isInstalling ? null : _skipSetup,
+              style: isCompact
+                  ? TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: Size.zero,
+                    )
+                  : null,
+              child: const Text('Skip'),
+            ),
+            const SizedBox(width: 4),
+            ElevatedButton(
+              onPressed:
+                  (_isInstalling || _isLoadingIndex || _selectedKeys.isEmpty)
+                      ? null
+                      : _installSelected,
+              style: isCompact
+                  ? ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    )
+                  : null,
+              child: Text('Install (${_selectedKeys.length})'),
+            ),
+          ],
         ),
       ],
     );

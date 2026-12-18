@@ -20,7 +20,40 @@ class ExpandableTorrentCard extends StatefulWidget {
 }
 
 class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
+  static const double _dockClearance = 96.0;
   bool _isManuallyExpanded = false;
+
+  void _expand() {
+    setState(() => _isManuallyExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      final scrollable = Scrollable.maybeOf(context);
+      if (box == null || scrollable == null || !box.hasSize) return;
+      final scrollBox = scrollable.context.findRenderObject() as RenderBox?;
+      if (scrollBox == null || !scrollBox.hasSize) return;
+
+      final cardBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+      final visibleBottom =
+          scrollBox.localToGlobal(Offset(0, scrollBox.size.height)).dy -
+          _dockClearance;
+
+      if (cardBottom > visibleBottom) {
+        final pos = scrollable.position;
+        final target = (pos.pixels + (cardBottom - visibleBottom)).clamp(
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
+        );
+        if (target > pos.pixels) {
+          pos.animateTo(
+            target,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          );
+        }
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +96,7 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => setState(() => _isManuallyExpanded = true),
+        onTap: _expand,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
           child: Row(

@@ -928,7 +928,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                                   Platform.isMacOS
                               ? 12
                               : 6,
-                          bottom: 70.0,
+                          bottom: 100.0,
                         ),
                         itemCount: torrents.length + (hasMore ? 1 : 0),
                         itemBuilder: (context, index) {

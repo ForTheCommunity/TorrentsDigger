@@ -26,6 +26,7 @@ class CustomsScreen extends StatefulWidget {
 class _CustomsScreenState extends State<CustomsScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   bool _isSearching = false;
   String _searchQuery = "";
@@ -45,6 +46,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
   void dispose() {
     _scrollController.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -166,7 +168,9 @@ class _CustomsScreenState extends State<CustomsScreen> {
     }
 
     final bool hasTorrents = filteredTorrents.isNotEmpty;
-    final bool isWide = MediaQuery.sizeOf(context).width >= 750;
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final bool isWide = screenWidth >= 750;
+    final bool isCompact = screenWidth < 420;
 
     final customsState = context.watch<CustomsBloc>().state;
     final (selectedSourceIdx, selectedListingIdx) = customsState.maybeWhen(
@@ -186,6 +190,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
           iconSize: 26,
           tooltip: "Close Search",
           onPressed: () {
+            _searchFocusNode.unfocus();
             setState(() {
               _isSearching = false;
               _searchController.clear();
@@ -195,7 +200,9 @@ class _CustomsScreenState extends State<CustomsScreen> {
         ),
         title: TextField(
           controller: _searchController,
+          focusNode: _searchFocusNode,
           autofocus: true,
+          textInputAction: TextInputAction.search,
           style: TextStyle(color: Colors.amber, fontSize: isWide ? 18 : 15),
           decoration: InputDecoration(
             hintText: isWide
@@ -234,18 +241,23 @@ class _CustomsScreenState extends State<CustomsScreen> {
     } else {
       appBar = AppBar(
         automaticallyImplyLeading: false,
-        title: Text(
-          'Custom Listings',
-          style: TextStyle(
-            color: context.appColors.appBarTextColor,
-            letterSpacing: 2,
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Custom Listings',
+            style: TextStyle(
+              color: context.appColors.appBarTextColor,
+              letterSpacing: isCompact ? 0.5 : 2,
+              fontSize: isCompact ? 18 : 22,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         actions: [
           if (rawTorrents.isNotEmpty) ...[
             IconButton(
+              visualDensity: isCompact ? VisualDensity.compact : null,
               icon: Icon(
                 Icons.search,
                 size: 26,
@@ -258,9 +270,17 @@ class _CustomsScreenState extends State<CustomsScreen> {
                 setState(() {
                   _isSearching = true;
                 });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && _isSearching) {
+                    _searchFocusNode.requestFocus();
+                  }
+                });
               },
             ),
             PopupMenuButton<_CustomsSortOption>(
+              padding: isCompact
+                  ? const EdgeInsets.symmetric(horizontal: 6)
+                  : const EdgeInsets.all(8),
               icon: Icon(
                 _sortOption != _CustomsSortOption.none
                     ? Icons.filter_list_alt
@@ -310,6 +330,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
           ],
           if (selectedSourceIdx != null && selectedListingIdx != null)
             IconButton(
+              visualDensity: isCompact ? VisualDensity.compact : null,
               icon: Icon(
                 Icons.refresh_rounded,
                 size: 24,
