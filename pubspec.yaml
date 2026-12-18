@@ -68,6 +68,9 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   image_path: "assets/icon.png"
+  adaptive_icon_background: "assets/icon_background.png"
+  adaptive_icon_foreground: "assets/icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon_monochrome.png"
   windows:
     generate: true
     image_path: "assets/icon.ico"
