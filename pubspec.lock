@@ -350,10 +350,11 @@ packages:
   flutter_js:
     dependency: "direct main"
     description:
-      name: flutter_js
-      sha256: "046428059ac7bef71e305dc35fc24be933b684684a43e83eab7ebd0dc407ad85"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "fix/linux-bundled-quickjs"
+      resolved-ref: "230c81e672e0a0b5540716a80db8a4e35f4dac75"
+      url: "https://github.com/ForTheCommunity/flutter_js.git"
+    source: git
     version: "0.8.7"
   flutter_launcher_icons:
     dependency: "direct dev"

@@ -23,7 +23,13 @@ dependencies:
   # F
   file_picker: ^13.6.3
   flutter_bloc: ^9.1.4
-  flutter_js: ^0.8.7
+  # upstream flutter_js is broken
+  # it fails to bundle libquickjs_c_bridge_plugin shared object to bundle/lib/
+  # so using our own fork and fix until upstream repo accepts our PR/MR.
+  flutter_js:
+    git:
+      url: https://github.com/ForTheCommunity/flutter_js.git
+      ref: fix/linux-bundled-quickjs
   flutter_svg: ^2.3.2
   freezed_annotation: 3.1.0
 
