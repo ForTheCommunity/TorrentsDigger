@@ -125,7 +125,21 @@
 appman install torrents_digger
 ```
 
-## --> Download binaries from [releases](https://gitlab.com/ForTheCommunity/torrentsdigger/-/releases) Page.
+## --> Direct Downloads (Latest Release)
+
+| Platform | Architecture | Format | Download |
+| :--- | :--- | :--- | :--- |
+| **Android** | `arm64-v8a` *(most modern devices)* | APK | [torrents_digger_arm64-v8a.apk](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_arm64-v8a.apk) |
+| **Android** | `armeabi-v7a` *(older 32-bit devices)* | APK | [torrents_digger_armeabi-v7a.apk](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_armeabi-v7a.apk) |
+| **Android** | `x86_64` | APK | [torrents_digger_x86_64.apk](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_x86_64.apk) |
+| **Android** | `Universal` | APK | [torrents_digger_universal.apk](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_universal.apk) |
+| **Linux** | `x86_64` | AppImage | [torrents_digger_x86_64_linux.AppImage](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_x86_64_linux.AppImage) |
+| **Linux** | `x86_64` | Flatpak | [torrents_digger_x86_64.flatpak](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_x86_64.flatpak) |
+| **Linux** | `x86_64` | Tarball (`.tar.gz`) | [torrents_digger_x86_64_linux.tar.gz](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_x86_64_linux.tar.gz) |
+| **Windows** | `x86_64` | Installer (`.exe`) | [torrents_digger_x86_64_windows.exe](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/torrents_digger_x86_64_windows.exe) |
+
+- **Checksums:** [SHA256SUMS.txt](https://github.com/ForTheCommunity/TorrentsDigger/releases/latest/download/SHA256SUMS.txt)
+- **All releases:** [GitHub Releases](https://github.com/ForTheCommunity/TorrentsDigger/releases) | [GitLab Releases](https://gitlab.com/ForTheCommunity/torrentsdigger/-/releases)
 
 
 
