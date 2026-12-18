@@ -55,7 +55,7 @@ modules:
     sources:
       - type: git
         url: https://gitlab.com/ForTheCommunity/torrentsdigger.git
-        commit: 48b68bfd19fd4d011cdfb625f1ad5815ec599c1a
+        commit: 995de70525c7f17cf4c763f48d4d0f05b81f68f8
       - generated/sources/pubspec.json
     modules:
       - generated/modules/flutter-sdk-3.50.3.json

@@ -11,13 +11,13 @@ variables:
 .build_rules:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/'
-    - if: '$CI_COMMIT_TAG =~ /^beta-v/'
+    - if: '$CI_COMMIT_TAG =~ /^prerelease-v/'
     - if: '$CI_PIPELINE_SOURCE == "web"'
 
 .tag_release_rules:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/'
-    - if: '$CI_COMMIT_TAG =~ /^beta-v/'
+    - if: '$CI_COMMIT_TAG =~ /^prerelease-v/'
 
 
 # Android APKs (Universal + Split-per-ABI)
@@ -44,20 +44,19 @@ build_android:
 
     - mkdir -p releases
     - APP_NAME=$(grep '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr '-' '_' | tr -d '\r')
-    - APP_VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
 
     - flutter pub get
     - dart run build_runner build --delete-conflicting-outputs
 
     # Universal APK
     - flutter build apk --release
-    - mv build/app/outputs/flutter-apk/app-release.apk "releases/${APP_NAME}_${APP_VERSION}_universal.apk"
+    - mv build/app/outputs/flutter-apk/app-release.apk "releases/${APP_NAME}_universal.apk"
 
     # Split-per-ABI APKs
     - flutter build apk --release --split-per-abi
-    - mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "releases/${APP_NAME}_${APP_VERSION}_armeabi-v7a.apk"
-    - mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "releases/${APP_NAME}_${APP_VERSION}_arm64-v8a.apk"
-    - mv build/app/outputs/flutter-apk/app-x86_64-release.apk "releases/${APP_NAME}_${APP_VERSION}_x86_64.apk"
+    - mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "releases/${APP_NAME}_armeabi-v7a.apk"
+    - mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "releases/${APP_NAME}_arm64-v8a.apk"
+    - mv build/app/outputs/flutter-apk/app-x86_64-release.apk "releases/${APP_NAME}_x86_64.apk"
 
   artifacts:
     expire_in: 2 hours
@@ -77,7 +76,6 @@ build_linux:
 
     - mkdir -p releases build_deps_dir
     - APP_NAME=$(grep '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr '-' '_' | tr -d '\r')
-    - APP_VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
 
     - flutter config --enable-linux-desktop
     - flutter pub get
@@ -87,7 +85,7 @@ build_linux:
     # 1. Linux .tar.gz bundle
     - mkdir -p "dist/${APP_NAME}"
     - cp -r build/linux/x64/release/bundle/* "dist/${APP_NAME}/"
-    - tar -czf "releases/${APP_NAME}_${APP_VERSION}_x86_64_linux.tar.gz" -C dist "${APP_NAME}"
+    - tar -czf "releases/${APP_NAME}_x86_64_linux.tar.gz" -C dist "${APP_NAME}"
 
     # 2. AppImage (APPIMAGE_EXTRACT_AND_RUN=1 avoids requiring FUSE in Docker)
     - wget -q -P build_deps_dir -nc https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
@@ -96,7 +94,7 @@ build_linux:
     - mkdir -p AppImage/AppDir/usr/bin
     - cp -r build/linux/x64/release/bundle/* AppImage/AppDir/usr/bin/
     - chmod +x AppImage/AppDir/AppRun
-    - APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./build_deps_dir/appimagetool-x86_64.AppImage AppImage/AppDir "releases/${APP_NAME}_${APP_VERSION}_x86_64_linux.AppImage"
+    - APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./build_deps_dir/appimagetool-x86_64.AppImage AppImage/AppDir "releases/${APP_NAME}_x86_64_linux.AppImage"
 
   artifacts:
     expire_in: 2 hours
@@ -115,8 +113,7 @@ build_flatpak:
     - set -euo pipefail
     - mkdir -p releases
     - APP_NAME=$(grep '^name:' pubspec.yaml | head -1 | awk '{print $2}' | tr '-' '_' | tr -d '\r')
-    - APP_VERSION=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '\r')
-    - FLATPAK_FILENAME="${APP_NAME}_${APP_VERSION}.flatpak"
+    - FLATPAK_FILENAME="${APP_NAME}_x86_64.flatpak"
 
     - apt-get update -y
     - apt-get install -y flatpak flatpak-builder git curl
@@ -206,7 +203,7 @@ publish_gitlab_release:
       done
 
       case "$CI_COMMIT_TAG" in
-        beta-v*) RELEASE_NAME="Beta ${CI_COMMIT_TAG}" ;;
+        prerelease-v*) RELEASE_NAME="Pre-release ${CI_COMMIT_TAG}" ;;
         *) RELEASE_NAME="Release ${CI_COMMIT_TAG}" ;;
       esac
 
@@ -241,8 +238,8 @@ publish_github_release:
       export GH_TOKEN="${Gitlab2GithubBinariesMirrorPATToken}"
 
       case "$CI_COMMIT_TAG" in
-        beta-v*)
-          RELEASE_NAME="Beta ${CI_COMMIT_TAG}"
+        prerelease-v*)
+          RELEASE_NAME="Pre-release ${CI_COMMIT_TAG}"
           gh release create "${CI_COMMIT_TAG}" releases/* \
             --repo "${GITHUB_REPO}" \
             --title "${RELEASE_NAME}" \
