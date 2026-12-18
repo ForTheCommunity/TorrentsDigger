@@ -52,3 +52,10 @@ build_deps_dir
 releases
 target
 snap
+*.apk
+*.AppImage
+*.flatpak
+*.tar
+*.gz
+*.tar.gz
+*.zip

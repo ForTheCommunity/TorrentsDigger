@@ -4,7 +4,6 @@ runtime-version: "50"
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.llvm20
-  - org.freedesktop.Sdk.Extension.rust-stable
 command: torrents_digger
 finish-args:
   - --share=ipc
@@ -23,15 +22,11 @@ modules:
         aarch64:
           env:
             BUNDLE_PATH: build/linux/arm64/release/bundle
-      append-path: /run/build/torrentsdigger/bin:/usr/lib/sdk/llvm20/bin:/usr/lib/sdk/rust-stable/bin:/run/build/torrentsdigger/flutter/bin
+      append-path: /usr/lib/sdk/llvm20/bin:/run/build/torrentsdigger/flutter/bin
       prepend-ld-library-path: /usr/lib/sdk/llvm20/lib
       env:
         PUB_CACHE: /run/build/torrentsdigger/.pub-cache
-        CARGO_HOME: /run/build/torrentsdigger/cargo
     build-commands:
-      - mkdir -p /run/build/torrentsdigger/bin
-      - install -Dm755 flatpak/fake_rustup.sh /run/build/torrentsdigger/bin/rustup
-      - ln -sf /usr/lib/sdk/rust-stable/bin/cargo /run/build/torrentsdigger/bin/cargo
       - dart run build_runner build --delete-conflicting-outputs
       - flutter build linux --release --no-pub -v
       - mkdir -p /app/share/io.gitlab.ForTheCommunity.torrentsdigger
@@ -49,5 +44,5 @@ modules:
         url: https://gitlab.com/ForTheCommunity/torrentsdigger.git
       - type: git
         url: https://github.com/flutter/flutter.git
-        tag: 3.47.9
+        tag: 3.50.3
         dest: flutter
