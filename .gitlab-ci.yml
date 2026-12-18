@@ -11,13 +11,13 @@ variables:
 .build_rules:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/'
-    - if: '$CI_COMMIT_TAG =~ /^prerelease-v/'
+    - if: '$CI_COMMIT_TAG =~ /^pre-release-v/'
     - if: '$CI_PIPELINE_SOURCE == "web"'
 
 .tag_release_rules:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+\+\d+$/'
-    - if: '$CI_COMMIT_TAG =~ /^prerelease-v/'
+    - if: '$CI_COMMIT_TAG =~ /^pre-release-v/'
 
 
 # Android APKs (Universal + Split-per-ABI)
@@ -203,7 +203,7 @@ publish_gitlab_release:
       done
 
       case "$CI_COMMIT_TAG" in
-        prerelease-v*) RELEASE_NAME="Pre-release ${CI_COMMIT_TAG}" ;;
+        pre-release-v*) RELEASE_NAME="Pre-release ${CI_COMMIT_TAG}" ;;
         *) RELEASE_NAME="Release ${CI_COMMIT_TAG}" ;;
       esac
 
@@ -238,7 +238,7 @@ publish_github_release:
       export GH_TOKEN="${Gitlab2GithubBinariesMirrorPATToken}"
 
       case "$CI_COMMIT_TAG" in
-        prerelease-v*)
+        pre-release-v*)
           RELEASE_NAME="Pre-release ${CI_COMMIT_TAG}"
           gh release create "${CI_COMMIT_TAG}" releases/* \
             --repo "${GITHUB_REPO}" \
