@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter_js/flutter_js.dart';
+import 'package:quickjs_engine/quickjs_engine.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:torrents_digger/js_extensions/js_prelude.dart';
@@ -63,7 +63,7 @@ class JsExtensionMetadata {
   }
 }
 
-/// Executes a JS extension script in an isolated `flutter_js` QuickJS/JSCore runtime
+/// Executes a JS extension script in an isolated `quickjs_engine` QuickJS-NG runtime
 /// bridged to Torrents Digger's HTTP/Cloudflare network stack and `package:html`.
 class JsExtensionRuntime {
   late final JavascriptRuntime _runtime;

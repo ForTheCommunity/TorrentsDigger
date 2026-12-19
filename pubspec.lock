@@ -347,15 +347,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_js:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: "fix/linux-bundled-quickjs"
-      resolved-ref: "230c81e672e0a0b5540716a80db8a4e35f4dac75"
-      url: "https://github.com/ForTheCommunity/flutter_js.git"
-    source: git
-    version: "0.8.7"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
@@ -821,6 +812,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  quickjs_engine:
+    dependency: "direct main"
+    description:
+      name: quickjs_engine
+      sha256: "381fc9778a8c299cae5e10b42bfae006febb0beb9a1e7249b046dd5106a3d5a6"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
   record_use:
     dependency: transitive
     description:
