@@ -588,19 +588,6 @@
         "dest-filename": "flutter_bloc-9.1.4.sha256"
     },
     {
-        "type": "git",
-        "url": "https://github.com/ForTheCommunity/flutter_js.git",
-        "commit": "230c81e672e0a0b5540716a80db8a4e35f4dac75",
-        "dest": ".pub-cache/git/flutter_js-230c81e672e0a0b5540716a80db8a4e35f4dac75"
-    },
-    {
-        "type": "shell",
-        "commands": [
-            "mkdir -p .pub-cache/git/cache/flutter_js-1884202329d773c76c722270177d443e7dc43a99",
-            "cp -rf .pub-cache/git/flutter_js-230c81e672e0a0b5540716a80db8a4e35f4dac75/.git/* .pub-cache/git/cache/flutter_js-1884202329d773c76c722270177d443e7dc43a99"
-        ]
-    },
-    {
         "type": "archive",
         "archive-type": "tar-gzip",
         "url": "https://pub.dev/api/archives/flutter_launcher_icons-0.14.4.tar.gz",
@@ -1369,6 +1356,20 @@
         "contents": "9ac81c01ffd6a9cf9b2713288834fbaaf6aebde05ffdf02d380e68b8e06f27d8",
         "dest": ".pub-cache/hosted-hashes/pub.dev",
         "dest-filename": "pubspec_parse-1.7.0.sha256"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://pub.dev/api/archives/quickjs_engine-0.3.0.tar.gz",
+        "sha256": "381fc9778a8c299cae5e10b42bfae006febb0beb9a1e7249b046dd5106a3d5a6",
+        "strip-components": 0,
+        "dest": ".pub-cache/hosted/pub.dev/quickjs_engine-0.3.0"
+    },
+    {
+        "type": "inline",
+        "contents": "381fc9778a8c299cae5e10b42bfae006febb0beb9a1e7249b046dd5106a3d5a6",
+        "dest": ".pub-cache/hosted-hashes/pub.dev",
+        "dest-filename": "quickjs_engine-0.3.0.sha256"
     },
     {
         "type": "archive",
