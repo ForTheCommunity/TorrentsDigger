@@ -677,10 +677,17 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     required VoidCallback onTap,
   }) {
     final colors = context.appColors;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      child: Container(
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
@@ -705,8 +712,9 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                title,
+              child: AnimatedDefaultTextStyle(
+                duration: duration,
+                curve: Curves.easeOutCubic,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
@@ -714,10 +722,13 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                       ? colors.bookmarksSidebarSelectedTileTextColor
                       : colors.bookmarksSidebarTileTextColor,
                 ),
+                child: Text(title),
               ),
             ),
             if (count != null)
-              Container(
+              AnimatedContainer(
+                duration: duration,
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isSelected
@@ -725,13 +736,13 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                             .withValues(alpha: 0.18)
                       : colors.cardColor,
                   borderRadius: BorderRadius.circular(10),
-                  border: isSelected
-                      ? Border.all(
-                          color: colors.bookmarksSidebarSelectedTileBorderColor
-                              .withValues(alpha: 0.3),
-                          width: 1,
-                        )
-                      : null,
+                  border: Border.all(
+                    color: isSelected
+                        ? colors.bookmarksSidebarSelectedTileBorderColor
+                              .withValues(alpha: 0.3)
+                        : Colors.transparent,
+                    width: 1,
+                  ),
                 ),
                 child: Text(
                   count.toString(),
@@ -763,13 +774,19 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
   }) {
     final colors = context.appColors;
     final bool canModify = id != 0 && id != _allCategoriesId;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2.0),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
-        child: Container(
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: isSelected
@@ -794,10 +811,9 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: AnimatedDefaultTextStyle(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected
@@ -806,6 +822,11 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                     color: isSelected
                         ? colors.bookmarksSidebarSelectedTileTextColor
                         : colors.bookmarksSidebarTileTextColor,
+                  ),
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
@@ -973,10 +994,10 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
         selectedCategoryId != null && selectedCategoryId != _allCategoriesId;
     final bool isTagFiltered =
         selectedTagId != null && selectedTagId != _allTagsId;
-
-    if (!isCategoryFiltered && !isTagFiltered) {
-      return const SizedBox.shrink();
-    }
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final duration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
     final categoryState = context.watch<CategoryBloc>().state;
     String categoryName = "Category";
@@ -997,79 +1018,163 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     );
 
     final colors = context.appColors;
+    final bool hasFilters = isCategoryFiltered || isTagFiltered;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.cardColor.withValues(alpha: 0.5),
-        border: Border(
-          bottom: BorderSide(
-            color: colors.cardSecondaryTextColor.withValues(alpha: 0.15),
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.filter_list,
-            size: 16,
-            color: colors.cardSecondaryTextColor,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            "Filter:",
-            style: TextStyle(
-              fontSize: 12,
-              color: colors.cardSecondaryTextColor,
-              fontWeight: FontWeight.w600,
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          if (disableAnimations) return child;
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, -0.15),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
             ),
-          ),
-          const SizedBox(width: 8),
-          if (isCategoryFiltered)
-            _buildFilterChip(
-              context: context,
-              label: categoryName,
-              icon: Icons.folder,
-              onClear: () {
-                setState(() => selectedCategoryId = _allCategoriesId);
-                _reloadBookmarks();
-              },
-            ),
-          if (isCategoryFiltered && isTagFiltered) const SizedBox(width: 8),
-          if (isTagFiltered)
-            _buildFilterChip(
-              context: context,
-              label: tagName,
-              icon: Icons.label,
-              onClear: () {
-                setState(() => selectedTagId = _allTagsId);
-                _reloadBookmarks();
-              },
-            ),
-          const Spacer(),
-          TextButton(
-            onPressed: () {
-              setState(() {
-                selectedCategoryId = _allCategoriesId;
-                selectedTagId = _allTagsId;
-              });
-              _reloadBookmarks();
-            },
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              "Clear all",
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.cardSecondaryTextColor,
+          );
+        },
+        child: !hasFilters
+            ? const SizedBox.shrink(key: ValueKey('filter_bar_hidden'))
+            : Container(
+                key: const ValueKey('filter_bar_visible'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.cardColor.withValues(alpha: 0.5),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: colors.cardSecondaryTextColor.withValues(
+                        alpha: 0.15,
+                      ),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.filter_list,
+                      size: 16,
+                      color: colors.cardSecondaryTextColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      "Filter:",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.cardSecondaryTextColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedSwitcher(
+                      duration: duration,
+                      switchInCurve: Curves.easeOutBack,
+                      transitionBuilder: (child, animation) {
+                        if (disableAnimations) return child;
+                        return ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 0.75,
+                            end: 1.0,
+                          ).animate(animation),
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: isCategoryFiltered
+                          ? Padding(
+                              key: ValueKey('cat_chip_$selectedCategoryId'),
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _buildFilterChip(
+                                context: context,
+                                label: categoryName,
+                                icon: Icons.folder,
+                                onClear: () {
+                                  setState(
+                                    () =>
+                                        selectedCategoryId = _allCategoriesId,
+                                  );
+                                  _reloadBookmarks();
+                                },
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey('cat_chip_none'),
+                            ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: duration,
+                      switchInCurve: Curves.easeOutBack,
+                      transitionBuilder: (child, animation) {
+                        if (disableAnimations) return child;
+                        return ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 0.75,
+                            end: 1.0,
+                          ).animate(animation),
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: isTagFiltered
+                          ? KeyedSubtree(
+                              key: ValueKey('tag_chip_$selectedTagId'),
+                              child: _buildFilterChip(
+                                context: context,
+                                label: tagName,
+                                icon: Icons.label,
+                                onClear: () {
+                                  setState(() => selectedTagId = _allTagsId);
+                                  _reloadBookmarks();
+                                },
+                              ),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey('tag_chip_none'),
+                            ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          selectedCategoryId = _allCategoriesId;
+                          selectedTagId = _allTagsId;
+                        });
+                        _reloadBookmarks();
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        "Clear all",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.cardSecondaryTextColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ],
       ),
     );
   }

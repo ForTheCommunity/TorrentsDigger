@@ -57,29 +57,9 @@ Widget buildChipGrid({
             );
           }),
 
-          GestureDetector(
+          _NewChipButton(
+            label: newButtonLabel,
             onTap: oneNewTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14.0,
-                vertical: 8.0,
-              ),
-              decoration: BoxDecoration(
-                color: context.appColors.newCategoryBackgroundColor,
-                border: Border.all(
-                  color: context.appColors.newCategoryBorderColor,
-                  width: 1,
-                ),
-                borderRadius: BorderRadius.circular(8.0),
-              ),
-              child: Text(
-                newButtonLabel,
-                style: TextStyle(
-                  color: context.appColors.newCategoryTextColor,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -739,6 +719,76 @@ class _HoldToDeleteButtonState extends State<_HoldToDeleteButton>
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+
+class _NewChipButton extends StatefulWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _NewChipButton({required this.label, required this.onTap});
+
+  @override
+  State<_NewChipButton> createState() => _NewChipButtonState();
+}
+
+class _NewChipButtonState extends State<_NewChipButton> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final double scale = _isPressed
+        ? 0.94
+        : _isHovered
+        ? 1.05
+        : 1.0;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: scale,
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 130),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 170),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14.0,
+              vertical: 8.0,
+            ),
+            decoration: BoxDecoration(
+              color: colors.newCategoryBackgroundColor,
+              border: Border.all(
+                color: colors.newCategoryBorderColor,
+                width: _isHovered ? 1.4 : 1.0,
+              ),
+              borderRadius: BorderRadius.circular(8.0),
+            ),
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                color: colors.newCategoryTextColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
