@@ -44,40 +44,57 @@ class PaginationWidget extends StatelessWidget {
 
             final hasPrevious = previousPage != null && !isTorrentLoading;
             final hasNext = nextPage != null && !isTorrentLoading;
+            final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton(
+                  _PaginationArrowButton(
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    enabled: hasPrevious,
+                    activeColor: context
+                        .appColors
+                        .paginationPreviousButtonBackgroundColor,
                     onPressed: hasPrevious
                         ? () => _onPageChange(context, previousPage)
                         : null,
-                    splashRadius: 20,
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 18,
-                      color: hasPrevious
-                          ? context
-                              .appColors
-                              .paginationPreviousButtonBackgroundColor
-                          : context.appColors.cardSecondaryTextColor
-                              .withValues(alpha: 0.2),
-                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.appColors.cardSecondaryTextColor,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          "Page ",
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: context.appColors.cardSecondaryTextColor,
+                          ),
                         ),
-                        children: [
-                          const TextSpan(text: "Page "),
-                          TextSpan(
-                            text: "$currentPage",
+                        AnimatedSwitcher(
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            if (disableAnimations) return child;
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 0.35),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Text(
+                            "$currentPage",
+                            key: ValueKey(currentPage),
                             style: TextStyle(
                               color:
                                   context.appColors.paginationCurrentTextColor,
@@ -85,25 +102,19 @@ class PaginationWidget extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                  IconButton(
+                  _PaginationArrowButton(
+                    icon: Icons.arrow_forward_ios_rounded,
+                    enabled: hasNext,
+                    activeColor: context
+                        .appColors
+                        .paginationNextButtonBackgroundColor,
                     onPressed: hasNext
                         ? () => _onPageChange(context, nextPage)
                         : null,
-                    splashRadius: 20,
-                    icon: Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 18,
-                      color: hasNext
-                          ? context
-                              .appColors
-                              .paginationNextButtonBackgroundColor
-                          : context.appColors.cardSecondaryTextColor
-                              .withValues(alpha: 0.2),
-                    ),
                   ),
                 ],
               ),
@@ -162,3 +173,77 @@ class PaginationWidget extends StatelessWidget {
 // Helper function to get index
 int getIndex(List<String> list, String? selected) =>
     (list.isNotEmpty && selected != null) ? list.indexOf(selected) : -1;
+
+
+class _PaginationArrowButton extends StatefulWidget {
+  final IconData icon;
+  final bool enabled;
+  final Color activeColor;
+  final VoidCallback? onPressed;
+
+  const _PaginationArrowButton({
+    required this.icon,
+    required this.enabled,
+    required this.activeColor,
+    required this.onPressed,
+  });
+
+  @override
+  State<_PaginationArrowButton> createState() => _PaginationArrowButtonState();
+}
+
+class _PaginationArrowButtonState extends State<_PaginationArrowButton> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final double scale = !widget.enabled
+        ? 1.0
+        : _isPressed
+        ? 0.86
+        : _isHovered
+        ? 1.16
+        : 1.0;
+
+    return MouseRegion(
+      cursor: widget.enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: widget.enabled
+            ? (_) => setState(() => _isPressed = true)
+            : null,
+        onTapUp: widget.enabled
+            ? (_) => setState(() => _isPressed = false)
+            : null,
+        onTapCancel: widget.enabled
+            ? () => setState(() => _isPressed = false)
+            : null,
+        child: AnimatedScale(
+          scale: scale,
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 130),
+          curve: Curves.easeOutCubic,
+          child: IconButton(
+            onPressed: widget.onPressed,
+            splashRadius: 20,
+            icon: Icon(
+              widget.icon,
+              size: 18,
+              color: widget.enabled
+                  ? widget.activeColor
+                  : context.appColors.cardSecondaryTextColor.withValues(
+                      alpha: 0.2,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

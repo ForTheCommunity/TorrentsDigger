@@ -29,17 +29,7 @@ class TorrentCard extends StatelessWidget {
         Platform.isIOS ||
         MediaQuery.sizeOf(context).width < 600;
 
-    return Card(
-      color: colors.cardColor,
-      margin: const EdgeInsets.symmetric(vertical: 6.0),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colors.cardSecondaryTextColor.withValues(alpha: 0.16),
-          width: 1.2,
-        ),
-      ),
+    return _HoverTorrentCardFrame(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -218,18 +208,43 @@ class TorrentCard extends StatelessWidget {
                       },
                     );
 
+                    final disableAnimations = MediaQuery.disableAnimationsOf(
+                      context,
+                    );
+
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: Icon(
-                            isBookmarked
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            color: isBookmarked
-                                ? colors.bookmarkedIconColor
-                                : colors.bookmarkIconColor,
-                            size: 22,
+                          icon: AnimatedSwitcher(
+                            duration: disableAnimations
+                                ? Duration.zero
+                                : const Duration(milliseconds: 260),
+                            switchInCurve: Curves.easeOutBack,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              if (disableAnimations) return child;
+                              return ScaleTransition(
+                                scale: Tween<double>(
+                                  begin: 0.45,
+                                  end: 1.0,
+                                ).animate(animation),
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: Icon(
+                              isBookmarked
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_border_rounded,
+                              key: ValueKey(isBookmarked),
+                              color: isBookmarked
+                                  ? colors.bookmarkedIconColor
+                                  : colors.bookmarkIconColor,
+                              size: 22,
+                            ),
                           ),
                           tooltip: isBookmarked
                               ? "Bookmark Options"
@@ -246,21 +261,44 @@ class TorrentCard extends StatelessWidget {
                             }
                           },
                         ),
-                        if (isBookmarked)
-                          IconButton(
-                            icon: Icon(
-                              Icons.new_label_outlined,
-                              color: colors.addTagIconColor,
-                              size: 20,
-                            ),
-                            tooltip: "Manage Tags",
-                            onPressed: () {
-                              _tagPickerDialog(
-                                context,
-                                infoHash: torrent.infoHash,
-                              );
-                            },
-                          ),
+                        AnimatedSwitcher(
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          switchInCurve: Curves.easeOutBack,
+                          transitionBuilder: (child, animation) {
+                            if (disableAnimations) return child;
+                            return ScaleTransition(
+                              scale: Tween<double>(
+                                begin: 0.5,
+                                end: 1.0,
+                              ).animate(animation),
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: isBookmarked
+                              ? IconButton(
+                                  key: const ValueKey('manage_tags_btn'),
+                                  icon: Icon(
+                                    Icons.new_label_outlined,
+                                    color: colors.addTagIconColor,
+                                    size: 20,
+                                  ),
+                                  tooltip: "Manage Tags",
+                                  onPressed: () {
+                                    _tagPickerDialog(
+                                      context,
+                                      infoHash: torrent.infoHash,
+                                    );
+                                  },
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('manage_tags_hidden'),
+                                ),
+                        ),
                       ],
                     );
                   },
@@ -1613,6 +1651,59 @@ class MagnetSVG extends StatelessWidget {
       colorFilter: ColorFilter.mode(
         context.appColors.magnetIconColor,
         BlendMode.srcIn,
+      ),
+    );
+  }
+}
+
+
+class _HoverTorrentCardFrame extends StatefulWidget {
+  final Widget child;
+
+  const _HoverTorrentCardFrame({required this.child});
+
+  @override
+  State<_HoverTorrentCardFrame> createState() => _HoverTorrentCardFrameState();
+}
+
+class _HoverTorrentCardFrameState extends State<_HoverTorrentCardFrame> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final accentColor = colors.aboutDialogIconColor;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 170),
+        curve: Curves.easeOutCubic,
+        margin: const EdgeInsets.symmetric(vertical: 6.0),
+        decoration: BoxDecoration(
+          color: colors.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _isHovered
+                ? accentColor.withValues(alpha: 0.42)
+                : colors.cardSecondaryTextColor.withValues(alpha: 0.16),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _isHovered
+                  ? accentColor.withValues(alpha: 0.10)
+                  : Colors.transparent,
+              blurRadius: _isHovered ? 12 : 0,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: widget.child,
       ),
     );
   }
