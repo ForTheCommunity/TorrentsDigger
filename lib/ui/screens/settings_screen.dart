@@ -5,6 +5,7 @@ import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/routes/routes_name.dart';
 import 'package:torrents_digger/services/version_service.dart';
 import 'package:torrents_digger/ui/widgets/about_widget.dart';
+import 'package:torrents_digger/ui/widgets/animated_dialog.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 import 'package:torrents_digger/ui/widgets/update_dialog.dart';
@@ -250,7 +251,7 @@ class SettingsScreen extends StatelessWidget {
                         settingsBloc.add(
                           const SettingsEvents.getAppCurrentVersion(),
                         );
-                        showDialog(
+                        showAnimatedDialog(
                           context: context,
                           builder: (BuildContext context) {
                             return BlocProvider.value(

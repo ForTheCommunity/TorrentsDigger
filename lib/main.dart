@@ -88,6 +88,8 @@ class MyApp extends StatelessWidget {
             scaffoldMessengerKey:
                 scaffoldMessengerKey, // Assigning the global key
             title: "Torrents Digger",
+            themeAnimationDuration: const Duration(milliseconds: 320),
+            themeAnimationCurve: Curves.easeOutCubic,
             theme: ThemeData(
               pageTransitionsTheme: PageTransitionsTheme(
                 builders: <TargetPlatform, PageTransitionsBuilder>{

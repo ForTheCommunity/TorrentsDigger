@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/network/http_client.dart';
 import 'package:torrents_digger/services/version_service.dart';
+import 'package:torrents_digger/ui/widgets/animated_dialog.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/launch_url.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
@@ -162,7 +163,7 @@ Future<void> showUpdateDialog(
 }) async {
   final version = currentVersion ?? await getAppCurrentVersion();
   if (!context.mounted) return;
-  return showDialog<void>(
+  return showAnimatedDialog<void>(
     context: context,
     barrierDismissible: true,
     builder: (dialogContext) {

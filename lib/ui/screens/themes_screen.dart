@@ -59,21 +59,40 @@ class ThemesScreen extends StatelessWidget {
                           final bool isSelected =
                               currentAppThemeCode == theme.themeCode;
 
-                          return Card(
-                            color: colors.contributeCardBackgroundColor,
-                            shadowColor: colors.contributeCardShadowColor,
-                            elevation: isSelected ? 3 : 1,
-                            shape: RoundedRectangleBorder(
+                          final disableAnimations =
+                              MediaQuery.disableAnimationsOf(context);
+
+                          return AnimatedContainer(
+                            duration: disableAnimations
+                                ? Duration.zero
+                                : const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                            decoration: BoxDecoration(
+                              color: colors.contributeCardBackgroundColor,
                               borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
+                              border: Border.all(
                                 color: isSelected
                                     ? colors.activeThemeIconColor
                                     : Colors.transparent,
-                                width: isSelected ? 1.8 : 0,
+                                width: isSelected ? 1.8 : 1.0,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: isSelected
+                                      ? colors.activeThemeIconColor.withValues(
+                                          alpha: 0.16,
+                                        )
+                                      : colors.contributeCardShadowColor
+                                            .withValues(alpha: 0.12),
+                                  blurRadius: isSelected ? 12 : 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: InkWell(
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
                               onTap: () {
                                 if (!isSelected) {
                                   context.read<ThemesBloc>().add(
@@ -145,22 +164,45 @@ class ThemesScreen extends StatelessWidget {
                                     ),
 
                                     // Active checkmark indicator
-                                    if (isSelected)
-                                      Icon(
-                                        Icons.check_circle_rounded,
-                                        color: colors.activeThemeIconColor,
-                                        size: 24,
-                                      )
-                                    else
-                                      Icon(
-                                        Icons.radio_button_unchecked_rounded,
-                                        color: colors.settingsIconsColor
-                                            .withValues(alpha: 0.35),
-                                        size: 22,
-                                      ),
+                                    AnimatedSwitcher(
+                                      duration: disableAnimations
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 220),
+                                      switchInCurve: Curves.easeOutBack,
+                                      transitionBuilder: (child, animation) {
+                                        if (disableAnimations) return child;
+                                        return ScaleTransition(
+                                          scale: Tween<double>(
+                                            begin: 0.5,
+                                            end: 1.0,
+                                          ).animate(animation),
+                                          child: FadeTransition(
+                                            opacity: animation,
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                      child: isSelected
+                                          ? Icon(
+                                              Icons.check_circle_rounded,
+                                              key: const ValueKey('selected'),
+                                              color:
+                                                  colors.activeThemeIconColor,
+                                              size: 24,
+                                            )
+                                          : Icon(
+                                              Icons
+                                                  .radio_button_unchecked_rounded,
+                                              key: const ValueKey('unselected'),
+                                              color: colors.settingsIconsColor
+                                                  .withValues(alpha: 0.35),
+                                              size: 22,
+                                            ),
+                                    ),
                                   ],
                                 ),
                               ),
+                            ),
                             ),
                           );
                         },
