@@ -357,10 +357,23 @@ Future<void> showAnnouncementDialog(
   );
 }
 
-class _AnnouncementDialog extends StatelessWidget {
+class _AnnouncementDialog extends StatefulWidget {
   final Announcement announcement;
 
   const _AnnouncementDialog({required this.announcement});
+
+  @override
+  State<_AnnouncementDialog> createState() => _AnnouncementDialogState();
+}
+
+class _AnnouncementDialogState extends State<_AnnouncementDialog> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   IconData _iconForType(String type) {
     switch (type) {
@@ -375,10 +388,19 @@ class _AnnouncementDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final announcement = widget.announcement;
     final colors = context.appColors;
     final accentColor = announcement.type == 'warning'
         ? Colors.amber
         : colors.aboutDialogIconColor;
+    final isDetailed =
+        announcement.highlights.isNotEmpty ||
+        announcement.body.contains('\n') ||
+        announcement.body.length > 110;
+    final maxScrollHeight = math.min(
+      340.0,
+      MediaQuery.of(context).size.height * 0.45,
+    );
 
     return AlertDialog(
       backgroundColor: colors.aboutDialogBackgroundColor,
@@ -392,7 +414,7 @@ class _AnnouncementDialog extends StatelessWidget {
       contentPadding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
       actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
       content: SizedBox(
-        width: 420,
+        width: 450,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -413,7 +435,7 @@ class _AnnouncementDialog extends StatelessWidget {
                 color: accentColor,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               announcement.title,
               textAlign: TextAlign.center,
@@ -423,15 +445,126 @@ class _AnnouncementDialog extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            if (announcement.body.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                announcement.body,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colors.cardSecondaryTextColor,
-                  fontSize: 13.5,
-                  height: 1.45,
+            if (announcement.tags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: announcement.tags.map((tag) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      tag,
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+            if (announcement.body.isNotEmpty ||
+                announcement.highlights.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxScrollHeight),
+                child: Scrollbar(
+                  controller: _scrollController,
+                  thumbVisibility: isDetailed,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: EdgeInsets.only(right: isDetailed ? 8 : 0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: isDetailed
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
+                      children: [
+                        if (announcement.body.isNotEmpty)
+                          Text(
+                            announcement.body,
+                            textAlign: isDetailed
+                                ? TextAlign.start
+                                : TextAlign.center,
+                            style: TextStyle(
+                              color: colors.cardSecondaryTextColor,
+                              fontSize: 13.5,
+                              height: 1.45,
+                            ),
+                          ),
+                        if (announcement.highlights.isNotEmpty) ...[
+                          if (announcement.body.isNotEmpty)
+                            const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.cardColor,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: colors.cardSecondaryTextColor
+                                    .withValues(alpha: 0.15),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: announcement.highlights.map((point) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 3,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        margin: const EdgeInsets.only(
+                                          top: 6,
+                                          right: 8,
+                                        ),
+                                        width: 5,
+                                        height: 5,
+                                        decoration: BoxDecoration(
+                                          color: accentColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          point,
+                                          style: TextStyle(
+                                            color: colors.cardPrimaryTextColor,
+                                            fontSize: 12.5,
+                                            height: 1.38,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -497,6 +630,7 @@ class _AnnouncementDialog extends StatelessWidget {
                         url: announcement.url!,
                         title: announcement.title,
                         context: context,
+                        forceExternal: announcement.openExternally,
                       );
                     },
                   ),

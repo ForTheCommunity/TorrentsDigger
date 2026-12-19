@@ -26,8 +26,11 @@ class Announcement {
   final String type;
   final String title;
   final String body;
+  final List<String> tags;
+  final List<String> highlights;
   final String? ctaLabel;
   final String? url;
+  final bool openExternally;
   final String? minAppVersion;
   final String? maxAppVersion;
   final DateTime? startsAt;
@@ -41,8 +44,11 @@ class Announcement {
     required this.type,
     required this.title,
     required this.body,
+    this.tags = const [],
+    this.highlights = const [],
     this.ctaLabel,
     this.url,
+    this.openExternally = true,
     this.minAppVersion,
     this.maxAppVersion,
     this.startsAt,
@@ -77,8 +83,13 @@ class Announcement {
       type: (json['type']?.toString() ?? 'info').trim().toLowerCase(),
       title: (json['title']?.toString() ?? '').trim(),
       body: (json['body']?.toString() ?? '').trim(),
+      tags: parseStringList(json['tags']),
+      highlights: parseStringList(json['highlights']),
       ctaLabel: parseOptionalString(json['ctaLabel']),
       url: parseOptionalString(json['url']),
+      openExternally: json['openExternally'] is bool
+          ? json['openExternally'] as bool
+          : true,
       minAppVersion: parseOptionalString(json['minAppVersion']),
       maxAppVersion: parseOptionalString(json['maxAppVersion']),
       startsAt: parseDate(json['startsAt']),
@@ -95,8 +106,11 @@ class Announcement {
       'type': type,
       'title': title,
       'body': body,
+      'tags': tags,
+      'highlights': highlights,
       'ctaLabel': ctaLabel,
       'url': url,
+      'openExternally': openExternally,
       'minAppVersion': minAppVersion,
       'maxAppVersion': maxAppVersion,
       'startsAt': startsAt?.toUtc().toIso8601String(),
