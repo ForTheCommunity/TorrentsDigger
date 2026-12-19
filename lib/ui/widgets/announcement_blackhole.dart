@@ -62,64 +62,97 @@ class _AnnouncementBlackHoleButtonState
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations && _controller.isAnimating) {
+      _controller.stop();
+    } else if (!disableAnimations && !_controller.isAnimating) {
+      _controller.repeat();
+    }
+
     return BlocBuilder<AnnouncementsBloc, AnnouncementsState>(
       builder: (context, state) {
         final visible = state.visibleAnnouncements(
           currentVersion: _currentVersion,
         );
+
+        final Widget child;
         if (visible.isEmpty) {
-          return const SizedBox.shrink();
-        }
+          child = const SizedBox.shrink(key: ValueKey('blackhole_hidden'));
+        } else {
+          final announcement = visible.first;
+          final accentColor = announcement.type == 'warning'
+              ? Colors.amber
+              : context.appColors.aboutDialogIconColor;
 
-        final announcement = visible.first;
-        final accentColor = announcement.type == 'warning'
-            ? Colors.amber
-            : context.appColors.aboutDialogIconColor;
+          final targetScale = _isPressed
+              ? 0.90
+              : _isHovered
+              ? 1.14
+              : 1.0;
 
-        final targetScale = _isPressed
-            ? 0.90
-            : _isHovered
-            ? 1.14
-            : 1.0;
-
-        return Padding(
-          padding: widget.padding,
-          child: Tooltip(
-            message: '???',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (_) => setState(() => _isPressed = true),
-              onTapUp: (_) => setState(() => _isPressed = false),
-              onTapCancel: () => setState(() => _isPressed = false),
-              onTap: () => showAnnouncementDialog(context, announcement),
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                onEnter: (_) => setState(() => _isHovered = true),
-                onExit: (_) => setState(() => _isHovered = false),
-                child: AnimatedScale(
-                  scale: targetScale,
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  child: SizedBox(
-                    width: widget.size,
-                    height: widget.size,
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, _) {
-                        return CustomPaint(
-                          painter: _BlackHolePainter(
-                            progress: _controller.value,
-                            accentColor: accentColor,
-                            isHovered: _isHovered,
-                          ),
-                        );
-                      },
+          child = Padding(
+            key: ValueKey('blackhole_${announcement.id}'),
+            padding: widget.padding,
+            child: Tooltip(
+              message: '???',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) => setState(() => _isPressed = true),
+                onTapUp: (_) => setState(() => _isPressed = false),
+                onTapCancel: () => setState(() => _isPressed = false),
+                onTap: () => showAnnouncementDialog(context, announcement),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  onEnter: (_) => setState(() => _isHovered = true),
+                  onExit: (_) => setState(() => _isHovered = false),
+                  child: AnimatedScale(
+                    scale: targetScale,
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: SizedBox(
+                      width: widget.size,
+                      height: widget.size,
+                      child: AnimatedBuilder(
+                        animation: _controller,
+                        builder: (context, _) {
+                          return CustomPaint(
+                            painter: _BlackHolePainter(
+                              progress: _controller.value,
+                              accentColor: accentColor,
+                              isHovered: _isHovered,
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          );
+        }
+
+        return AnimatedSwitcher(
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
+          reverseDuration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutBack,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (widgetChild, animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.25, end: 1.0).animate(animation),
+                child: widgetChild,
+              ),
+            );
+          },
+          child: child,
         );
       },
     );
@@ -348,11 +381,43 @@ Future<void> showAnnouncementDialog(
   BuildContext context,
   Announcement announcement,
 ) {
-  return showDialog<void>(
+  final disableAnimations = MediaQuery.disableAnimationsOf(context);
+  return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    builder: (dialogContext) {
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.58),
+    transitionDuration: disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 260),
+    pageBuilder: (dialogContext, _, _) {
       return _AnnouncementDialog(announcement: announcement);
+    },
+    transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+      if (disableAnimations) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final fade = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOut,
+        reverseCurve: Curves.easeIn,
+      );
+      return FadeTransition(
+        opacity: fade,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.04),
+            end: Offset.zero,
+          ).animate(fade),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.84, end: 1.0).animate(curved),
+            child: child,
+          ),
+        ),
+      );
     },
   );
 }
