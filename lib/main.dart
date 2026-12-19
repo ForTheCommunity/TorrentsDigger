@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:torrents_digger/blocs/announcements_bloc/announcements_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmarks_stats_bloc/bookmarks_stats_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/category_bloc/category_bloc.dart';
@@ -77,6 +78,7 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => CategoryBloc()),
         BlocProvider(create: (_) => BookmarksStatsBloc()),
         BlocProvider(create: (_) => TagsBloc()),
+        BlocProvider(create: (_) => AnnouncementsBloc()),
       ],
       child: BlocBuilder<ThemesBloc, ThemesState>(
         builder: (context, state) {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:torrents_digger/blocs/announcements_bloc/announcements_bloc.dart';
 import 'package:torrents_digger/blocs/customs_blocs/customs_dropdown_bloc/customs_bloc.dart';
 import 'package:torrents_digger/blocs/pagination_bloc/pagination_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
@@ -11,6 +12,7 @@ import 'package:torrents_digger/configs/nsfw_helper.dart';
 import 'package:torrents_digger/database/get_settings_data.dart';
 import 'package:torrents_digger/js_extensions/js_extension_manager.dart';
 import 'package:torrents_digger/services/version_service.dart';
+import 'package:torrents_digger/ui/widgets/announcement_blackhole.dart';
 import 'package:torrents_digger/ui/widgets/dropdowns_ui.dart';
 import 'package:torrents_digger/ui/widgets/first_run_extensions_dialog.dart';
 import 'package:torrents_digger/ui/widgets/floating_action_buttons.dart';
@@ -46,6 +48,9 @@ class _MainScreenState extends State<MainScreen> {
     await _checkFirstRunExtensionsPrompt();
     if (!mounted) return;
     unawaited(_autoUpdateExtensionsOnStartup());
+    context.read<AnnouncementsBloc>().add(
+      const AnnouncementsEvent.fetchIfStale(),
+    );
     await _checkUpdateOnStartup();
   }
 
@@ -150,26 +155,28 @@ class _MainScreenState extends State<MainScreen> {
 
       backgroundColor: context.appColors.scaffoldColor,
       body: SafeArea(
-        child: Scrollbar(
-          controller: _scrollController,
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: 0,
-                horizontal:
-                    Platform.isLinux || Platform.isWindows || Platform.isMacOS
-                    ? 15
-                    : Platform.isAndroid || Platform.isIOS
-                    ? 7.0
-                    : 7.0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 16),
-                  // SearchBar Widget
-                  SearchBarWidget(
+        child: Stack(
+          children: [
+            Scrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    vertical: 0,
+                    horizontal:
+                        Platform.isLinux || Platform.isWindows || Platform.isMacOS
+                        ? 15
+                        : Platform.isAndroid || Platform.isIOS
+                        ? 7.0
+                        : 7.0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      // SearchBar Widget
+                      SearchBarWidget(
                     searchController: _searchController,
                     onSearchPressed: () {
                       String torrentName = _searchController.text.trim();
@@ -350,6 +357,13 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
           ),
+        ),
+            const Positioned(
+              right: 16,
+              bottom: 20,
+              child: AnnouncementBlackHoleButton(size: 46),
+            ),
+          ],
         ),
       ),
     );
