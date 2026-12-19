@@ -7,6 +7,7 @@ import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/ui/widgets/announcement_blackhole.dart';
 import 'package:torrents_digger/ui/widgets/cf_solver_dialog.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/dropdown_widget.dart';
@@ -365,9 +366,11 @@ class _CustomsScreenState extends State<CustomsScreen> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
 
       body: SafeArea(
-        child: Scrollbar(
-          controller: _scrollController,
-          child: SingleChildScrollView(
+        child: Stack(
+          children: [
+            Scrollbar(
+              controller: _scrollController,
+              child: SingleChildScrollView(
             controller: _scrollController,
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -842,6 +845,13 @@ class _CustomsScreenState extends State<CustomsScreen> {
               ),
             ),
           ),
+        ),
+            const Positioned(
+              right: 16,
+              bottom: 20,
+              child: AnnouncementBlackHoleButton(size: 46),
+            ),
+          ],
         ),
       ),
     );

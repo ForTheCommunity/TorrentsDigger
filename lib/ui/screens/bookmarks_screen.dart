@@ -9,6 +9,7 @@ import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/routes/routes_name.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/ui/widgets/announcement_blackhole.dart';
 import 'package:torrents_digger/ui/widgets/chip_grid_widgets.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/expandable_torrent_card.dart';
@@ -162,21 +163,30 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
             floatingActionButtonLocation:
                 FloatingActionButtonLocation.centerFloat,
             body: SafeArea(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
                 children: [
-                  if (isWide && _showSidebar) ...[
-                    SizedBox(
-                      width: 270,
-                      child: _buildSidebar(context, isMobileDrawer: false),
-                    ),
-                    VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: context.appColors.bookmarksSidebarDividerColor,
-                    ),
-                  ],
-                  Expanded(child: _buildTorrentsPane(context)),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isWide && _showSidebar) ...[
+                        SizedBox(
+                          width: 270,
+                          child: _buildSidebar(context, isMobileDrawer: false),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: context.appColors.bookmarksSidebarDividerColor,
+                        ),
+                      ],
+                      Expanded(child: _buildTorrentsPane(context)),
+                    ],
+                  ),
+                  const Positioned(
+                    right: 16,
+                    bottom: 20,
+                    child: AnnouncementBlackHoleButton(size: 46),
+                  ),
                 ],
               ),
             ),
