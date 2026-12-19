@@ -113,12 +113,15 @@ class _FloatingActionsButtonsState extends State<FloatingActionsButtons> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final bool showScrollToTop =
         widget.scrollToTop && widget.hasTorrents && _isScrolledDown;
 
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       child: Container(
         height: 48,
         margin: const EdgeInsets.only(bottom: 6),
@@ -228,23 +231,44 @@ class _FloatingActionsButtonsState extends State<FloatingActionsButtons> {
               ),
             ],
 
-            if (showScrollToTop) ...[
-              Container(
-                height: 20,
-                width: 1,
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                color: colors.bookmarksSidebarDividerColor,
-              ),
-              IconButton(
-                icon: const Icon(Icons.arrow_upward, size: 20),
-                tooltip: "Scroll to Top",
-                splashRadius: 18,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                color: colors.bookmarksSidebarSelectedTileTextColor,
-                onPressed: _scrollToTop,
-              ),
-            ],
+            AnimatedSwitcher(
+              duration: disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutBack,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.65, end: 1.0).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: showScrollToTop
+                  ? Row(
+                      key: const ValueKey('dock_scroll_top'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          height: 20,
+                          width: 1,
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          color: colors.bookmarksSidebarDividerColor,
+                        ),
+                        _DockIconButton(
+                          icon: Icons.arrow_upward,
+                          tooltip: "Scroll to Top",
+                          isActive: false,
+                          iconColorOverride:
+                              colors.bookmarksSidebarSelectedTileTextColor,
+                          onPressed: _scrollToTop,
+                        ),
+                      ],
+                    )
+                  : const SizedBox.shrink(key: ValueKey('dock_scroll_hidden')),
+            ),
           ],
         ),
       ),
@@ -258,30 +282,101 @@ class _FloatingActionsButtonsState extends State<FloatingActionsButtons> {
     required bool isActive,
     required VoidCallback onPressed,
   }) {
-    final colors = context.appColors;
+    return _DockIconButton(
+      icon: icon,
+      tooltip: tooltip,
+      isActive: isActive,
+      onPressed: onPressed,
+    );
+  }
+}
 
-    return Container(
-      decoration: isActive
-          ? BoxDecoration(
-              color: colors.bookmarksSidebarSelectedTileBackgroundColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: colors.bookmarksSidebarSelectedTileBorderColor
-                    .withValues(alpha: 0.5),
-                width: 1,
-              ),
-            )
-          : null,
-      child: IconButton(
-        icon: Icon(icon, size: 20),
-        tooltip: tooltip,
-        splashRadius: 18,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-        color: isActive
+class _DockIconButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool isActive;
+  final Color? iconColorOverride;
+  final VoidCallback onPressed;
+
+  const _DockIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.isActive,
+    required this.onPressed,
+    this.iconColorOverride,
+  });
+
+  @override
+  State<_DockIconButton> createState() => _DockIconButtonState();
+}
+
+class _DockIconButtonState extends State<_DockIconButton> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final double scale = _isPressed
+        ? 0.88
+        : _isHovered
+        ? 1.12
+        : 1.0;
+
+    final Color iconColor =
+        widget.iconColorOverride ??
+        (widget.isActive || _isHovered
             ? colors.bookmarksSidebarSelectedTileTextColor
-            : colors.cardSecondaryTextColor,
-        onPressed: onPressed,
+            : colors.cardSecondaryTextColor);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedContainer(
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: widget.isActive
+                ? colors.bookmarksSidebarSelectedTileBackgroundColor
+                : _isHovered
+                ? colors.bookmarksSidebarSelectedTileBackgroundColor
+                      .withValues(alpha: 0.45)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: widget.isActive
+                  ? colors.bookmarksSidebarSelectedTileBorderColor.withValues(
+                      alpha: 0.5,
+                    )
+                  : Colors.transparent,
+              width: 1,
+            ),
+          ),
+          child: AnimatedScale(
+            scale: scale,
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+            child: IconButton(
+              icon: Icon(widget.icon, size: 20),
+              tooltip: widget.tooltip,
+              splashRadius: 18,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              color: iconColor,
+              onPressed: widget.onPressed,
+            ),
+          ),
+        ),
       ),
     );
   }
