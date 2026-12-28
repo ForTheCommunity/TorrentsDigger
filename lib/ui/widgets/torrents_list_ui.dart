@@ -27,13 +27,9 @@ class TorrentsListUi extends StatelessWidget {
         }
       },
       builder: (context, state) {
-        final disableAnimations = MediaQuery.disableAnimationsOf(context);
-        final Widget content;
-
         switch (state) {
           case TorrentInitial():
-            content = Center(
-              key: const ValueKey('torrent_initial'),
+            return Center(
               child: Text(
                 "Search Torrent , Get Torrents...",
                 style: TextStyle(
@@ -44,14 +40,10 @@ class TorrentsListUi extends StatelessWidget {
               ),
             );
           case TorrentSearchLoading():
-            content = const Center(
-              key: ValueKey('torrent_loading'),
-              child: CircularProgressBarWidget(),
-            );
+            return const Center(child: CircularProgressBarWidget());
           case TorrentSearchSuccess():
-            content = state.torrents.isEmpty
+            return state.torrents.isEmpty
                 ? Center(
-                    key: const ValueKey('torrent_empty'),
                     child: Text(
                       "No Torrent Found...",
                       style: TextStyle(
@@ -60,17 +52,13 @@ class TorrentsListUi extends StatelessWidget {
                     ),
                   )
                 : Column(
-                    key: ValueKey(
-                      'torrent_results_${state.torrents.first.infoHash}_${state.torrents.length}',
-                    ),
                     children: [
                       TorrentListWidget(torrents: state.torrents),
                       PaginationWidget(),
                     ],
                   );
           case TorrentCloudflareChallengeState():
-            content = Center(
-              key: ValueKey('torrent_cf_${state.challengeUrl}'),
+            return Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
@@ -121,8 +109,7 @@ class TorrentsListUi extends StatelessWidget {
             );
 
           case TorrentSearchFailure():
-            content = Center(
-              key: const ValueKey('torrent_error'),
+            return Center(
               child: Text(
                 "Failed to fetch Torrents \n Error : ${state.error}",
                 style: TextStyle(
@@ -133,38 +120,6 @@ class TorrentsListUi extends StatelessWidget {
               ),
             );
         }
-
-        return AnimatedSwitcher(
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 240),
-          reverseDuration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 160),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (currentChild, previousChildren) {
-            return Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                ...previousChildren,
-                ?currentChild,
-              ],
-            );
-          },
-          transitionBuilder: (child, animation) {
-            if (disableAnimations) return child;
-            return FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.98, end: 1.0).animate(animation),
-                alignment: Alignment.topCenter,
-                child: child,
-              ),
-            );
-          },
-          child: content,
-        );
       },
     );
   }
