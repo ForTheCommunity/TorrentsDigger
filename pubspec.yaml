@@ -26,6 +26,11 @@ dependencies:
   flutter_svg: ^2.3.2
   freezed_annotation: 3.1.0
 
+  # flutter package for checking app updates...
+  ftc_updates:
+    git:
+      url: https://gitlab.com/ForTheCommunity/ftc_updates.git
+
   # H
   html: ^0.15.7
   hydrated_bloc: ^11.0.0

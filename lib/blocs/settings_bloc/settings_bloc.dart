@@ -1,6 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:torrents_digger/services/version_service.dart';
+import 'package:ftc_updates/ftc_updates.dart';
+import 'package:torrents_digger/configs/cosmic_updates_config.dart';
 
 part 'settings_event.dart';
 part 'settings_state.dart';
@@ -23,12 +24,12 @@ Future<void> _checkAppUpdate(
 ) async {
   emit(SettingsState.updateChecking());
   try {
-    final returnedValue = await checkNewUpdate();
+    final result = await checkForAppUpdate(torrentsDiggerCosmicConfig);
 
-    if (returnedValue == 0) {
+    if (result.code == 0) {
       emit(const SettingsState.updateAvailable());
     }
-    if (returnedValue == 1) {
+    if (result.code == 1) {
       emit(const SettingsState.latestVersion());
     }
   } catch (e) {
@@ -40,9 +41,11 @@ Future<void> _getVersion(
   _GetAppCurrentVersion event,
   Emitter<SettingsState> emit,
 ) async {
-    emit(SettingsState.loadingCurrentVersion());
+  emit(SettingsState.loadingCurrentVersion());
   try {
-    final version = await getAppCurrentVersion();
+    final version = await getAppCurrentVersion(
+      fallbackVersion: kAppFallbackVersion,
+    );
     emit(SettingsState.loadedCurrentVersion(version));
   } catch (e) {
     emit(SettingsState.loadCurrentVersionError(e.toString()));

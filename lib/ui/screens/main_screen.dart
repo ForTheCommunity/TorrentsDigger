@@ -2,17 +2,16 @@ import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:torrents_digger/blocs/announcements_bloc/announcements_bloc.dart';
+import 'package:ftc_updates/ftc_updates.dart';
 import 'package:torrents_digger/blocs/customs_blocs/customs_dropdown_bloc/customs_bloc.dart';
 import 'package:torrents_digger/blocs/pagination_bloc/pagination_bloc.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/blocs/torrent_bloc/torrent_bloc.dart';
+import 'package:torrents_digger/configs/cosmic_updates_config.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
 import 'package:torrents_digger/database/get_settings_data.dart';
 import 'package:torrents_digger/js_extensions/js_extension_manager.dart';
-import 'package:torrents_digger/services/version_service.dart';
-import 'package:torrents_digger/ui/widgets/announcement_blackhole.dart';
 import 'package:torrents_digger/ui/widgets/dropdowns_ui.dart';
 import 'package:torrents_digger/ui/widgets/first_run_extensions_dialog.dart';
 import 'package:torrents_digger/ui/widgets/floating_action_buttons.dart';
@@ -20,7 +19,6 @@ import 'package:torrents_digger/ui/widgets/launch_url.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 import 'package:torrents_digger/ui/widgets/search_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/torrents_list_ui.dart';
-import 'package:torrents_digger/ui/widgets/update_dialog.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -30,7 +28,6 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  static bool _hasCheckedUpdateOnStartup = false;
   static bool _hasCheckedFirstRunOnStartup = false;
   static bool _hasAutoUpdatedExtensionsOnStartup = false;
   final TextEditingController _searchController = TextEditingController();
@@ -48,8 +45,8 @@ class _MainScreenState extends State<MainScreen> {
     await _checkFirstRunExtensionsPrompt();
     if (!mounted) return;
     unawaited(_autoUpdateExtensionsOnStartup());
-    context.read<AnnouncementsBloc>().add(
-      const AnnouncementsEvent.fetchIfStale(),
+    context.read<CommunityUpdatesBloc>().add(
+      const CommunityUpdatesEvent.fetchIfStale(),
     );
     await _checkUpdateOnStartup();
   }
@@ -98,29 +95,10 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _checkUpdateOnStartup() async {
-    if (_hasCheckedUpdateOnStartup) return;
-    _hasCheckedUpdateOnStartup = true;
-
     try {
       final autoCheck = await getAutoCheckUpdates();
-      if (!autoCheck) return;
-
-      // Allow initial UI render to settle smoothly
-      await Future.delayed(const Duration(milliseconds: 1500));
-      if (!mounted) return;
-
-      final updateCode = await checkNewUpdate();
-      if (updateCode == 0 && mounted) {
-        String? currentVer;
-        try {
-          currentVer = await getAppCurrentVersion();
-        } catch (_) {}
-
-        final targetContext = _activeDialogContext;
-        if (targetContext != null && targetContext.mounted) {
-          showUpdateDialog(targetContext, currentVersion: currentVer);
-        }
-      }
+      if (!autoCheck || !mounted) return;
+      await context.read<AppUpdateCubit>().checkOnStartup(enabled: autoCheck);
     } catch (_) {
       // Silently ignore network or offline errors during startup check
     }
@@ -361,7 +339,7 @@ class _MainScreenState extends State<MainScreen> {
             const Positioned(
               right: 16,
               bottom: 20,
-              child: AnnouncementBlackHoleButton(size: 46),
+              child: TorrentsDiggerCosmicOrb(size: 46),
             ),
           ],
         ),

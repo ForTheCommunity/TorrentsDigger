@@ -402,6 +402,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.0"
+  ftc_updates:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: HEAD
+      resolved-ref: "6848ee1251c16c07ab026e723ed39a36102d8919"
+      url: "https://gitlab.com/ForTheCommunity/ftc_updates.git"
+    source: git
+    version: "0.1.0"
   fuchsia_remote_debug_protocol:
     dependency: transitive
     description: flutter

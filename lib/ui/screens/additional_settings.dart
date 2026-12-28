@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:torrents_digger/blocs/announcements_bloc/announcements_bloc.dart';
+import 'package:ftc_updates/ftc_updates.dart';
 import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/get_settings_data.dart';
@@ -444,19 +444,19 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
             value: _autoUpdateExtensions,
             onChanged: _isLoading ? null : _toggleAutoUpdateExtensions,
           ),
-          BlocBuilder<AnnouncementsBloc, AnnouncementsState>(
-            builder: (context, announcementsState) {
+          BlocBuilder<CommunityUpdatesBloc, CommunityUpdatesState>(
+            builder: (context, updatesState) {
               return SwitchListTile(
                 secondary: Icon(
                   Icons.campaign_outlined,
                   color: context.appColors.settingsIconsColor,
                 ),
                 title: Text(
-                  'Community Announcements',
+                  'Community Updates',
                   style: TextStyle(color: context.appColors.settingsTextColor),
                 ),
                 subtitle: Text(
-                  'Show occasional dismissible announcements about ForTheCommunity apps and releases.',
+                  'Show occasional dismissible updates about ForTheCommunity apps and releases.',
                   style: TextStyle(
                     color: context.appColors.settingsTextColor,
                     fontSize: 12,
@@ -468,10 +468,10 @@ class _AdditionalSettingsState extends State<AdditionalSettings> {
                     context.appColors.settingsSwitchListTileInactiveThumbColor,
                 activeThumbColor:
                     context.appColors.settingsSwitchListTileActiveThumbColor,
-                value: announcementsState.enabled,
+                value: updatesState.enabled,
                 onChanged: (value) {
-                  context.read<AnnouncementsBloc>().add(
-                    AnnouncementsEvent.setEnabled(value),
+                  context.read<CommunityUpdatesBloc>().add(
+                    CommunityUpdatesEvent.setEnabled(value),
                   );
                 },
               );

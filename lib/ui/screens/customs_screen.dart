@@ -7,7 +7,7 @@ import 'package:torrents_digger/blocs/sources_bloc/source_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/configs/nsfw_helper.dart';
 import 'package:torrents_digger/models/models.dart';
-import 'package:torrents_digger/ui/widgets/announcement_blackhole.dart';
+import 'package:torrents_digger/configs/cosmic_updates_config.dart';
 import 'package:torrents_digger/ui/widgets/cf_solver_dialog.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/dropdown_widget.dart';
@@ -849,7 +849,7 @@ class _CustomsScreenState extends State<CustomsScreen> {
             const Positioned(
               right: 16,
               bottom: 20,
-              child: AnnouncementBlackHoleButton(size: 46),
+              child: TorrentsDiggerCosmicOrb(size: 46),
             ),
           ],
         ),
