@@ -189,10 +189,10 @@ See [Contribution Guide](https://gitlab.com/ForTheCommunity/torrentsdigger/-/blo
   <tr>
     <td align="center">
       <a href="https://about.gitlab.com/solutions/open-source/">
-        <img src="https://img.shields.io/badge/GitLab-Ultimate%20for%20OSS-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab for Open Source" />
+        <img src="https://img.shields.io/badge/GitLab-Ultimate-FC6D26?style=for-the-badge&logo=gitlab&logoColor=white" alt="GitLab Ultimate" />
       </a>
       <br /><br />
-      Thank you to <b><a href="https://about.gitlab.com/">GitLab</a></b> for generously providing the <b><a href="https://gitlab.com/ForTheCommunity">ForTheCommunity</a></b> organization with a free <b>GitLab Ultimate</b> subscription through the <a href="https://about.gitlab.com/solutions/open-source/">GitLab for Open Source</a> program.
+      Thank you to <b><a href="https://about.gitlab.com/">GitLab</a></b> for generously providing the <b><a href="https://gitlab.com/ForTheCommunity">ForTheCommunity</a></b> organization with a <b>GitLab Ultimate</b> subscription.
     </td>
   </tr>
 </table>
