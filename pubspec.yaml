@@ -13,9 +13,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # C
-  cupertino_ui: ^1.1.6
-
   # D
   drift: ^2.35.4
   drift_flutter: ^0.3.1
@@ -26,7 +23,9 @@ dependencies:
   flutter_svg: ^2.3.2
   freezed_annotation: 3.1.0
 
-  # flutter package for checking app updates...
+  # a common flutter package for checking app updates
+  # and showing a clean notification to user...
+  # this package is used by multiple apps developed by ForTheCommunity.... 
   ftc_updates:
     git:
       url: https://gitlab.com/ForTheCommunity/ftc_updates.git

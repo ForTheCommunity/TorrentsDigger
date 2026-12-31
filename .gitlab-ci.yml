@@ -3,8 +3,8 @@ stages:
   - release
 
 variables:
-  FLUTTER_VERSION: "3.50.3"
-  FLUTTER_IMAGE: "forthecommunity/flutter:3.50.3"
+  FLUTTER_VERSION: "3.50.4"
+  FLUTTER_IMAGE: "forthecommunity/flutter:3.50.4"
   GLAB_VERSION: "1.74.0"
   GITHUB_REPO: "ForTheCommunity/TorrentsDigger"
 

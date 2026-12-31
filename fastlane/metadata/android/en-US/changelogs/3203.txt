@@ -1,0 +1,4 @@
+-  fixed database bug that allowed same torrent to bookmark twice.
+- added some animations to UI.
+- improved UI/UX.
+- improved update available notification.

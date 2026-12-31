@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2] - 2027-01-01
+-  fixed database bug that allowed same torrent to bookmark twice.
+- added some animations to UI.
+- improved UI/UX.
+- improved update available notification.
+
+
 ## [1.3.1] - 2026-12-18
 - Switched from pre-built torrent sources to external extensions.
 - Add a new app icon across all platforms, including Android adaptive icon and Material You monochrome themed icon support.

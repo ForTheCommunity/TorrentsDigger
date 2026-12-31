@@ -87,17 +87,20 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
       ),
       child: Row(
         children: [
-          AnimatedDefaultTextStyle(
+          TweenAnimationBuilder<Color?>(
             duration: duration,
             curve: Curves.easeOutCubic,
-            style: TextStyle(
-              color: _isFocused ? accentColor : colors.generalTextColor,
-              fontSize: 20,
-              fontWeight: _isFocused ? FontWeight.w600 : FontWeight.normal,
+            tween: ColorTween(
+              begin: colors.generalTextColor,
+              end: _isFocused ? accentColor : colors.generalTextColor,
             ),
-            child: const Text("-> "),
+            builder: (context, color, _) => Icon(
+              Icons.arrow_forward_rounded,
+              color: color,
+              size: 20,
+            ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: TextField(
               focusNode: _focusNode,
