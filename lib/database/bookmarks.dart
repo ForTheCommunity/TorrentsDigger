@@ -7,7 +7,7 @@ import 'package:torrents_digger/sources/info_hash.dart';
 
 Torrent _rowToTorrent(QueryRow row) {
   return Torrent(
-    infoHash: normalizeInfoHash(row.read<String>('info_hash')),
+    infoHash: normalizeInfoHash(row.readNullable<String>('info_hash') ?? ''),
     name: row.readNullable<String>('name') ?? '',
     magnet: row.readNullable<String>('magnet') ?? '',
     size: row.readNullable<String>('size') ?? '',
@@ -170,7 +170,7 @@ Future<bool> removeBookmark({required String infoHash}) async {
   final db = AppDatabase.instance;
   final normalizedHash = normalizeInfoHash(infoHash);
   final deleted = await db.customUpdate(
-    'DELETE FROM bookmarked_torrents WHERE LOWER(TRIM(info_hash)) = ?1',
+    'DELETE FROM bookmarked_torrents WHERE info_hash = ?1',
     variables: [Variable.withString(normalizedHash)],
   );
   return deleted > 0;
@@ -243,7 +243,10 @@ Future<Set<String>> getAllInfoHashes() async {
   final rows = await db
       .customSelect('SELECT info_hash FROM bookmarked_torrents')
       .get();
-  return rows.map((r) => normalizeInfoHash(r.read<String>('info_hash'))).toSet();
+  return rows
+      .map((r) => normalizeInfoHash(r.readNullable<String>('info_hash') ?? ''))
+      .where((h) => h.isNotEmpty)
+      .toSet();
 }
 
 Future<List<Torrent>> searchBookmarks({required String text}) async {
@@ -339,7 +342,7 @@ Future<void> changeBookmarkCategory({
   final db = AppDatabase.instance;
   final normalizedHash = normalizeInfoHash(infoHash);
   await db.customUpdate(
-    'UPDATE bookmarked_torrents SET category_id = ?1 WHERE LOWER(TRIM(info_hash)) = ?2',
+    'UPDATE bookmarked_torrents SET category_id = ?1 WHERE info_hash = ?2',
     variables: [
       Variable.withInt(categoryId),
       Variable.withString(normalizedHash),
@@ -352,7 +355,7 @@ Future<int?> getCategoryIdFromIH({required String infoHash}) async {
   final normalizedHash = normalizeInfoHash(infoHash);
   final row = await db
       .customSelect(
-        'SELECT category_id FROM bookmarked_torrents WHERE LOWER(TRIM(info_hash)) = ?1 LIMIT 1',
+        'SELECT category_id FROM bookmarked_torrents WHERE info_hash = ?1 LIMIT 1',
         variables: [Variable.withString(normalizedHash)],
       )
       .getSingleOrNull();
@@ -429,7 +432,7 @@ Future<void> removeTag({required String infoHash, required int tagId}) async {
   final db = AppDatabase.instance;
   final normalizedHash = normalizeInfoHash(infoHash);
   await db.customUpdate(
-    'DELETE FROM torrent_tags WHERE LOWER(TRIM(info_hash)) = ?1 AND tag_id = ?2',
+    'DELETE FROM torrent_tags WHERE info_hash = ?1 AND tag_id = ?2',
     variables: [Variable.withString(normalizedHash), Variable.withInt(tagId)],
   );
 }
@@ -439,7 +442,7 @@ Future<Uint16List> getTagsOfTorrent({required String infoHash}) async {
   final normalizedHash = normalizeInfoHash(infoHash);
   final rows = await db
       .customSelect(
-        'SELECT DISTINCT tag_id FROM torrent_tags WHERE LOWER(TRIM(info_hash)) = ?1',
+        'SELECT DISTINCT tag_id FROM torrent_tags WHERE info_hash = ?1',
         variables: [Variable.withString(normalizedHash)],
       )
       .get();
@@ -459,7 +462,7 @@ Future<void> updateTorrentTags({
   final normalizedHash = normalizeInfoHash(infoHash);
   await db.transaction(() async {
     await db.customUpdate(
-      'DELETE FROM torrent_tags WHERE LOWER(TRIM(info_hash)) = ?1',
+      'DELETE FROM torrent_tags WHERE info_hash = ?1',
       variables: [Variable.withString(normalizedHash)],
     );
     for (final tagId in tagIds.toSet()) {

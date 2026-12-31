@@ -30,10 +30,15 @@ class AppDatabase extends GeneratedDatabase {
     await closeCurrent();
     _currentDbFile = dbFile;
     final db = AppDatabase(dbFile);
-    // Connection Health Check, whether the database
-    // file is open, accessible, and not corrupted or
-    // locked without touching any actual tables.
-    await db.customSelect('SELECT 1').get();
+    try {
+      // Connection Health Check, whether the database
+      // file is open, accessible, and not corrupted or
+      // locked without touching any actual tables.
+      await db.customSelect('SELECT 1').get();
+    } catch (_) {
+      await db.close();
+      rethrow;
+    }
     _instance = db;
     return db;
   }
@@ -68,13 +73,15 @@ class AppDatabase extends GeneratedDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     // Runs only once, when the database file is first created.
     onCreate: (Migrator m) async {
-      await _runMigrations(from: 0, to: schemaVersion);
+      await _runMigrations(from: 0, to: schemaVersion, isCreate: true);
     },
 
     // Runs when the app is updated and schemaVersion is higher
     // than the version saved in the database file.
     onUpgrade: (Migrator m, int from, int to) async {
-      await _runMigrations(from: from, to: to);
+      // Steps 1–6 are idempotent; running from 0 ensures all prerequisite
+      // tables/columns exist even on partially-migrated backups before v7 runs.
+      await _runMigrations(from: 0, to: to);
     },
 
     // Runs every single time the database is opened, before any queries run.
@@ -83,11 +90,10 @@ class AppDatabase extends GeneratedDatabase {
       // compatibility. This statement turns them ON so constraints like ON DELETE CASCADE work.
       await customStatement('PRAGMA foreign_keys = ON;');
 
-      // This is a defensive safeguard. If a user restores an external database
-      // backup from an older version or if a migration step was partially missed,
-      // this ensures any missing tables or
-      // columns are created before queries run.
-      await _runMigrations(from: 0, to: schemaVersion);
+      // Defensive schema safeguard for tables/columns/index without rescanning
+      // bookmark rows on every launch once migrated to v7.
+      await _runMigrations(from: 0, to: 6);
+      await _ensureInfoHashNoCaseIndex();
     },
   );
 
@@ -112,7 +118,11 @@ class AppDatabase extends GeneratedDatabase {
     return false;
   }
 
-  Future<void> _runMigrations({required int from, required int to}) async {
+  Future<void> _runMigrations({
+    required int from,
+    required int to,
+    bool isCreate = false,
+  }) async {
     if (from < 1 && to >= 1) {
       await customStatement('''
         CREATE TABLE IF NOT EXISTS bookmarked_torrents (
@@ -189,8 +199,30 @@ class AppDatabase extends GeneratedDatabase {
     }
 
     if (from < 7 && to >= 7) {
-      await _normalizeAndDeduplicateInfoHashes();
+      if (isCreate) {
+        await customStatement('''
+          CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarked_torrents_info_hash_nocase
+          ON bookmarked_torrents (LOWER(TRIM(info_hash)));
+        ''');
+      } else {
+        await _normalizeAndDeduplicateInfoHashes();
+      }
     }
+  }
+
+  /// Fast metadata check used by `beforeOpen`: returns immediately when the
+  /// case-insensitive unique index already exists, avoiding per-launch table
+  /// scans while still healing backups missing the index.
+  Future<void> _ensureInfoHashNoCaseIndex() async {
+    final existing = await customSelect(
+      '''
+      SELECT 1 FROM sqlite_master
+      WHERE type = 'index' AND name = 'idx_bookmarked_torrents_info_hash_nocase'
+      LIMIT 1
+      ''',
+    ).get();
+    if (existing.isNotEmpty) return;
+    await _normalizeAndDeduplicateInfoHashes();
   }
 
   /// Canonicalizes stored info hashes to lowercase (trimmed), merges any
@@ -255,7 +287,7 @@ class AppDatabase extends GeneratedDatabase {
           FROM bookmarked_torrents
           WHERE info_hash IS NOT NULL AND LOWER(TRIM(info_hash)) = ?1
           ORDER BY
-            CASE WHEN category_id != 0 THEN 0 ELSE 1 END ASC,
+            CASE WHEN COALESCE(category_id, 0) != 0 THEN 0 ELSE 1 END ASC,
             rowid ASC
           ''',
           variables: [Variable.withString(canonical)],
@@ -264,6 +296,7 @@ class AppDatabase extends GeneratedDatabase {
         if (rows.isEmpty) continue;
 
         final winner = rows.first;
+        final winnerCategoryId = winner.readNullable<int>('category_id') ?? 0;
         final hasCanonicalRow = rows.any(
           (r) => r.read<String>('info_hash') == canonical,
         );
@@ -319,7 +352,7 @@ class AppDatabase extends GeneratedDatabase {
                   winner.readNullable<String>('total_downloads'),
                 ),
                 Variable<String>(bestSourceUrl),
-                Variable.withInt(winner.read<int>('category_id')),
+                Variable.withInt(winnerCategoryId),
                 Variable.withString(canonical),
               ],
             );
@@ -350,7 +383,7 @@ class AppDatabase extends GeneratedDatabase {
               Variable<String>(winner.readNullable<String>('leechers')),
               Variable<String>(winner.readNullable<String>('total_downloads')),
               Variable<String>(bestSourceUrl),
-              Variable.withInt(winner.read<int>('category_id')),
+              Variable.withInt(winnerCategoryId),
             ],
           );
         }
@@ -404,8 +437,13 @@ class AppDatabase extends GeneratedDatabase {
 
       await customStatement('RELEASE SAVEPOINT normalize_info_hashes;');
     } catch (_) {
-      await customStatement('ROLLBACK TO SAVEPOINT normalize_info_hashes;');
-      await customStatement('RELEASE SAVEPOINT normalize_info_hashes;');
+      try {
+        await customStatement('ROLLBACK TO SAVEPOINT normalize_info_hashes;');
+        await customStatement('RELEASE SAVEPOINT normalize_info_hashes;');
+      } catch (_) {
+        // SQLite may have already rolled back on a fatal I/O or disk-full error;
+        // preserve the original exception.
+      }
       rethrow;
     }
   }

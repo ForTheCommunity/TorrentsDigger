@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc.dart';
 import 'package:torrents_digger/database/app_database.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
+import 'package:torrents_digger/database/import_export.dart';
 import 'package:torrents_digger/models/models.dart';
 import 'package:torrents_digger/sources/info_hash.dart';
 
@@ -52,7 +54,7 @@ void main() {
     });
   });
 
-  group('Database case-insensitive info_hash & migration v7', () {
+  group('Database case-insensitive info_hash, migration v7 & import safety', () {
     late Directory tempDir;
     late File dbFile;
 
@@ -91,7 +93,6 @@ void main() {
           categoryId: 0,
         );
 
-        // Second insert with lowercase or mixed-case hash must fail.
         await expectLater(
           bookmarkATorrent(
             torrent: makeTorrent(lowerHexHash, name: 'Ubuntu Lower'),
@@ -121,7 +122,6 @@ void main() {
         expect(bookmarks.length, 1);
         expect(bookmarks.first.infoHash, lowerHexHash);
 
-        // Category and tag operations work regardless of input hash casing.
         await createBookmarkCategory(categoryName: 'Linux');
         final categories = await getCategories();
         final linuxCat = categories.firstWhere((c) => c.name == 'Linux');
@@ -140,7 +140,6 @@ void main() {
         expect(await getTagsOfTorrent(infoHash: lowerHexHash), [isoTag.id]);
         expect(await getTagsOfTorrent(infoHash: mixedHexHash), [isoTag.id]);
 
-        // Removing with uppercase hash deletes the normalized bookmark.
         final removed = await removeBookmark(infoHash: upperHexHash);
         expect(removed, isTrue);
         expect(await getAllInfoHashes(), isEmpty);
@@ -150,8 +149,6 @@ void main() {
     test(
       'migrates and deduplicates existing mixed-case duplicate bookmarks while merging tags',
       () async {
-        // Initialize DB, then simulate a legacy v6 state containing
-        // uppercase/lowercase duplicates and tags on both rows.
         final db = await AppDatabase.initialize(dbFile);
         await db.customStatement(
           'DROP INDEX IF EXISTS idx_bookmarked_torrents_info_hash_nocase;',
@@ -165,9 +162,6 @@ void main() {
           "INSERT INTO bookmark_tags (id, name) VALUES (1, 'ISO'), (2, 'Verified')",
         );
 
-        // Duplicate bookmarks with different cases:
-        // - lowercase row is uncategorized (0) with source_url & tag 2
-        // - uppercase row is categorized (1) without source_url & tag 1
         await db.customUpdate(
           '''
           INSERT INTO bookmarked_torrents (
@@ -217,7 +211,6 @@ void main() {
           variables: [Variable.withString(upperHexHash)],
         );
 
-        // Also insert a single uppercase-only bookmark (base32) with tag 1.
         await db.customUpdate(
           '''
           INSERT INTO bookmarked_torrents (
@@ -243,7 +236,6 @@ void main() {
           variables: [Variable.withString(upperB32Hash)],
         );
 
-        // Reopen database -> triggers migration v6 -> v7 + beforeOpen checks.
         await AppDatabase.reopenAndMigrate();
 
         final hashes = await getAllInfoHashes();
@@ -279,6 +271,158 @@ void main() {
     );
 
     test(
+      'migrates legacy v1-style schema and nullable columns safely to v7',
+      () async {
+        final db = await AppDatabase.initialize(dbFile);
+
+        // Recreate a minimal legacy v1 schema (missing source_url, category_id,
+        // bookmark_categories, bookmark_tags, torrent_tags) + NULL info_hash.
+        await db.customStatement('PRAGMA foreign_keys = OFF;');
+        await db.customStatement('DROP TABLE IF EXISTS torrent_tags;');
+        await db.customStatement('DROP TABLE IF EXISTS bookmark_tags;');
+        await db.customStatement('DROP TABLE IF EXISTS bookmark_categories;');
+        await db.customStatement('DROP TABLE IF EXISTS bookmarked_torrents;');
+        await db.customStatement('''
+          CREATE TABLE bookmarked_torrents (
+            info_hash TEXT UNIQUE,
+            name TEXT,
+            magnet TEXT,
+            size TEXT,
+            date TEXT,
+            seeders TEXT,
+            leechers TEXT,
+            total_downloads TEXT
+          );
+        ''');
+        await db.customStatement('''
+          CREATE TABLE proxy_table (id INTEGER PRIMARY KEY);
+        ''');
+        await db.customStatement('''
+          CREATE TABLE settings_kvs (key TEXT PRIMARY KEY, value TEXT);
+        ''');
+        await db.customUpdate(
+          '''
+          INSERT INTO bookmarked_torrents
+          VALUES (?1, 'Legacy Upper', 'mag1', '1 GiB', '', '1', '0', '5')
+          ''',
+          variables: [Variable.withString(upperHexHash)],
+        );
+        await db.customUpdate(
+          '''
+          INSERT INTO bookmarked_torrents
+          VALUES (?1, 'Legacy Lower', 'mag2', '1 GiB', '', '2', '0', '6')
+          ''',
+          variables: [Variable.withString(lowerHexHash)],
+        );
+        await db.customUpdate(
+          '''
+          INSERT INTO bookmarked_torrents
+          VALUES (NULL, 'Null Hash Row', 'mag3', '1 GiB', '', '0', '0', '0')
+          ''',
+        );
+        await db.customStatement('PRAGMA user_version = 1;');
+
+        await AppDatabase.reopenAndMigrate();
+
+        expect(await getAllInfoHashes(), {lowerHexHash});
+        expect(await getCategoryIdFromIH(infoHash: lowerHexHash), 0);
+        // Reads should not crash on NULL info_hash rows.
+        final bookmarks = await getBookmarks(
+          categoryId: 65535,
+          tagId: 65535,
+          limit: 10,
+          offset: 0,
+        );
+        expect(bookmarks.length, 2);
+      },
+    );
+
+    test(
+      'replaceDatabaseWithBytes validates header, cleans sidecars, and rolls back on failure',
+      () async {
+        await AppDatabase.initialize(dbFile);
+        await bookmarkATorrent(
+          torrent: makeTorrent(lowerHexHash, name: 'Original Bookmark'),
+          categoryId: 0,
+        );
+
+        // 1. Non-SQLite file is rejected without harming existing DB.
+        final nonSqlite = Uint8List.fromList('not a sqlite db'.codeUnits);
+        expect(isValidSqliteHeader(nonSqlite), isFalse);
+        await expectLater(
+          replaceDatabaseWithBytes(
+            databaseFile: dbFile,
+            databaseFileData: nonSqlite,
+          ),
+          throwsA(isA<FormatException>()),
+        );
+        expect(await getAllInfoHashes(), {lowerHexHash});
+
+        // 2. Valid SQLite header with corrupted body fails and rolls back cleanly.
+        final fakeHeaderCorruptBody = Uint8List(512);
+        final magic = 'SQLite format 3\x00'.codeUnits;
+        for (int i = 0; i < magic.length; i++) {
+          fakeHeaderCorruptBody[i] = magic[i];
+        }
+        // Corrupt the rest of the header (invalid page size / garbage bytes).
+        for (int i = magic.length; i < fakeHeaderCorruptBody.length; i++) {
+          fakeHeaderCorruptBody[i] = 0xFF;
+        }
+        expect(isValidSqliteHeader(fakeHeaderCorruptBody), isTrue);
+
+        // Create a stale sidecar file to verify cleanup.
+        final staleWal = File('${dbFile.path}-wal');
+        await staleWal.writeAsBytes(Uint8List.fromList([1, 2, 3, 4]));
+
+        await expectLater(
+          replaceDatabaseWithBytes(
+            databaseFile: dbFile,
+            databaseFileData: fakeHeaderCorruptBody,
+          ),
+          throwsA(anything),
+        );
+
+        // Original database is restored and still open/usable; stale sidecar removed.
+        expect(await staleWal.exists(), isFalse);
+        expect(await getAllInfoHashes(), {lowerHexHash});
+        final restored = await getBookmarks(
+          categoryId: 65535,
+          tagId: 65535,
+          limit: 10,
+          offset: 0,
+        );
+        expect(restored.single.name, 'Original Bookmark');
+
+        // 3. Importing a valid backup replaces DB and migrates uppercase hashes.
+        final backupSourceFile = File('${tempDir.path}/backup_v6.database');
+        final backupDb = await AppDatabase.initialize(backupSourceFile);
+        await backupDb.customStatement(
+          'DROP INDEX IF EXISTS idx_bookmarked_torrents_info_hash_nocase;',
+        );
+        await backupDb.customStatement('PRAGMA user_version = 6;');
+        await backupDb.customUpdate(
+          '''
+          INSERT INTO bookmarked_torrents (
+            info_hash, name, magnet, size, date, seeders, leechers,
+            total_downloads, source_url, category_id
+          ) VALUES (?1, 'Imported Upper', 'mag', '1 GiB', '', '1', '0', '1', NULL, 0)
+          ''',
+          variables: [Variable.withString(upperB32Hash)],
+        );
+        await AppDatabase.closeCurrent();
+        final validBackupBytes = await backupSourceFile.readAsBytes();
+
+        // Reopen original DB first, then import the v6 backup over it.
+        await AppDatabase.initialize(dbFile);
+        await replaceDatabaseWithBytes(
+          databaseFile: dbFile,
+          databaseFileData: validBackupBytes,
+        );
+        expect(await getAllInfoHashes(), {lowerB32Hash});
+      },
+    );
+
+    test(
       'BookmarkedIhBloc normalizes hashes across load, add, and remove',
       () async {
         await AppDatabase.initialize(dbFile);
@@ -304,7 +448,6 @@ void main() {
           ),
         );
 
-        // Adding the same hash in mixed case doesn't create a second entry.
         bloc.add(const BookmarkedIhEvent.addInfoHash(infoHash: mixedHexHash));
         await Future<void>.delayed(const Duration(milliseconds: 50));
         expect(
@@ -312,7 +455,6 @@ void main() {
           BookmarkedIhState.loaded(infoHashes: {lowerHexHash, lowerB32Hash}),
         );
 
-        // Removing with uppercase removes the lowercase canonical entry.
         bloc.add(const BookmarkedIhEvent.removeInfoHash(infoHash: upperHexHash));
         await expectLater(
           bloc.stream,
