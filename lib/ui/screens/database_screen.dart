@@ -1,4 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc.dart';
+import 'package:torrents_digger/blocs/bookmark_blocs/bookmarks_stats_bloc/bookmarks_stats_bloc.dart';
+import 'package:torrents_digger/blocs/bookmark_blocs/category_bloc/category_bloc.dart';
+import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/import_export.dart';
 
@@ -68,7 +73,25 @@ class DatabaseScreen extends StatelessWidget {
     );
 
     if (confirmed == true) {
-      await importDatabase();
+      final imported = await importDatabase();
+      if (imported && context.mounted) {
+        context.read<BookmarkedIhBloc>().add(
+          const BookmarkedIhEvent.loadInfoHashes(),
+        );
+        context.read<CategoryBloc>().add(const CategoryEvent.load());
+        context.read<TagsBloc>().add(const TagsEvent.load());
+        context.read<BookmarksStatsBloc>().add(
+          const BookmarksStatsEvent.load(),
+        );
+        context.read<BookmarkBloc>().add(
+          const BookmarkEvent.loadBookmarks(
+            categoryID: 65535,
+            tagID: 65535,
+            limit: 10,
+            offset: 0,
+          ),
+        );
+      }
     }
   }
 

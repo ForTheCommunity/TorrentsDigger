@@ -17,9 +17,6 @@ f_w:
     fi; \
     done
 
-# FRB Codegen. (Development)
-frb_w:
-    clear ; flutter_rust_bridge_codegen generate --watch
 
 # Flutter Run. (Development)
 run:

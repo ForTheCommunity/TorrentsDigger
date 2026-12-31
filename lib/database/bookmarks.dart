@@ -3,10 +3,11 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:torrents_digger/database/app_database.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 
 Torrent _rowToTorrent(QueryRow row) {
   return Torrent(
-    infoHash: row.read<String>('info_hash'),
+    infoHash: normalizeInfoHash(row.read<String>('info_hash')),
     name: row.readNullable<String>('name') ?? '',
     magnet: row.readNullable<String>('magnet') ?? '',
     size: row.readNullable<String>('size') ?? '',
@@ -28,35 +29,45 @@ Future<BigInt> bookmarkATorrent({
   required int categoryId,
 }) async {
   final db = AppDatabase.instance;
-  final count = await db.customUpdate(
-    '''
-    INSERT INTO bookmarked_torrents (
-      info_hash,
-      name,
-      magnet,
-      size,
-      date,
-      seeders,
-      leechers,
-      total_downloads,
-      source_url,
-      category_id
-    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-    ''',
-    variables: [
-      Variable.withString(torrent.infoHash),
-      Variable.withString(torrent.name),
-      Variable.withString(torrent.magnet),
-      Variable.withString(torrent.size),
-      Variable.withString(torrent.date),
-      Variable.withString(torrent.seeders),
-      Variable.withString(torrent.leechers),
-      Variable.withString(torrent.totalDownloads),
-      Variable<String>(torrent.sourceUrl),
-      Variable.withInt(categoryId),
-    ],
-  );
-  return BigInt.from(count);
+  final normalizedHash = normalizeInfoHash(torrent.infoHash);
+  try {
+    final count = await db.customUpdate(
+      '''
+      INSERT INTO bookmarked_torrents (
+        info_hash,
+        name,
+        magnet,
+        size,
+        date,
+        seeders,
+        leechers,
+        total_downloads,
+        source_url,
+        category_id
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+      ''',
+      variables: [
+        Variable.withString(normalizedHash),
+        Variable.withString(torrent.name),
+        Variable.withString(torrent.magnet),
+        Variable.withString(torrent.size),
+        Variable.withString(torrent.date),
+        Variable.withString(torrent.seeders),
+        Variable.withString(torrent.leechers),
+        Variable.withString(torrent.totalDownloads),
+        Variable<String>(torrent.sourceUrl),
+        Variable.withInt(categoryId),
+      ],
+    );
+    return BigInt.from(count);
+  } catch (err) {
+    if (_isUniqueConstraintError(err)) {
+      throw Exception(
+        "Torrent with Info Hash : '$normalizedHash' Already Exists",
+      );
+    }
+    rethrow;
+  }
 }
 
 Future<BigInt> torrentBookmark(Torrent torrent, int categoryId) async {
@@ -69,6 +80,7 @@ Future<void> insertBookmarkManually({
   required List<int> tagIds,
 }) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(torrent.infoHash);
   await db.transaction(() async {
     try {
       await db.customUpdate(
@@ -87,7 +99,7 @@ Future<void> insertBookmarkManually({
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
         ''',
         variables: [
-          Variable.withString(torrent.infoHash),
+          Variable.withString(normalizedHash),
           Variable.withString(torrent.name),
           Variable.withString(torrent.magnet),
           Variable.withString(torrent.size),
@@ -102,7 +114,7 @@ Future<void> insertBookmarkManually({
     } catch (err) {
       if (_isUniqueConstraintError(err)) {
         throw Exception(
-          "Torrent with Info Hash : '${torrent.infoHash}' Already Exists",
+          "Torrent with Info Hash : '$normalizedHash' Already Exists",
         );
       }
       throw Exception("Database error: $err");
@@ -113,7 +125,7 @@ Future<void> insertBookmarkManually({
         await db.customUpdate(
           'INSERT OR IGNORE INTO torrent_tags (info_hash, tag_id) VALUES (?1, ?2)',
           variables: [
-            Variable.withString(torrent.infoHash),
+            Variable.withString(normalizedHash),
             Variable.withInt(tagId),
           ],
         );
@@ -139,7 +151,7 @@ Future<void> bookmarkTorrentManually({
 }) async {
   return await insertBookmarkManually(
     torrent: Torrent(
-      infoHash: infoHash,
+      infoHash: normalizeInfoHash(infoHash),
       name: torrentName,
       magnet: magnetLink,
       size: torrentSize,
@@ -156,11 +168,12 @@ Future<void> bookmarkTorrentManually({
 
 Future<bool> removeBookmark({required String infoHash}) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(infoHash);
   final deleted = await db.customUpdate(
-    'DELETE FROM bookmarked_torrents WHERE info_hash = ?1',
-    variables: [Variable.withString(infoHash)],
+    'DELETE FROM bookmarked_torrents WHERE LOWER(TRIM(info_hash)) = ?1',
+    variables: [Variable.withString(normalizedHash)],
   );
-  return deleted == 1;
+  return deleted > 0;
 }
 
 Future<bool> removeABookmark({required String infoHash}) async {
@@ -230,7 +243,7 @@ Future<Set<String>> getAllInfoHashes() async {
   final rows = await db
       .customSelect('SELECT info_hash FROM bookmarked_torrents')
       .get();
-  return rows.map((r) => r.read<String>('info_hash')).toSet();
+  return rows.map((r) => normalizeInfoHash(r.read<String>('info_hash'))).toSet();
 }
 
 Future<List<Torrent>> searchBookmarks({required String text}) async {
@@ -324,18 +337,23 @@ Future<void> changeBookmarkCategory({
   required int categoryId,
 }) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(infoHash);
   await db.customUpdate(
-    'UPDATE bookmarked_torrents SET category_id = ?1 WHERE info_hash = ?2',
-    variables: [Variable.withInt(categoryId), Variable.withString(infoHash)],
+    'UPDATE bookmarked_torrents SET category_id = ?1 WHERE LOWER(TRIM(info_hash)) = ?2',
+    variables: [
+      Variable.withInt(categoryId),
+      Variable.withString(normalizedHash),
+    ],
   );
 }
 
 Future<int?> getCategoryIdFromIH({required String infoHash}) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(infoHash);
   final row = await db
       .customSelect(
-        'SELECT category_id FROM bookmarked_torrents WHERE info_hash = ?1',
-        variables: [Variable.withString(infoHash)],
+        'SELECT category_id FROM bookmarked_torrents WHERE LOWER(TRIM(info_hash)) = ?1 LIMIT 1',
+        variables: [Variable.withString(normalizedHash)],
       )
       .getSingleOrNull();
   return row?.readNullable<int>('category_id');
@@ -409,18 +427,20 @@ Future<void> deleteBookmarksTag({required int tagId}) async {
 
 Future<void> removeTag({required String infoHash, required int tagId}) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(infoHash);
   await db.customUpdate(
-    'DELETE FROM torrent_tags WHERE info_hash = ?1 AND tag_id = ?2',
-    variables: [Variable.withString(infoHash), Variable.withInt(tagId)],
+    'DELETE FROM torrent_tags WHERE LOWER(TRIM(info_hash)) = ?1 AND tag_id = ?2',
+    variables: [Variable.withString(normalizedHash), Variable.withInt(tagId)],
   );
 }
 
 Future<Uint16List> getTagsOfTorrent({required String infoHash}) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(infoHash);
   final rows = await db
       .customSelect(
-        'SELECT tag_id FROM torrent_tags WHERE info_hash = ?1',
-        variables: [Variable.withString(infoHash)],
+        'SELECT DISTINCT tag_id FROM torrent_tags WHERE LOWER(TRIM(info_hash)) = ?1',
+        variables: [Variable.withString(normalizedHash)],
       )
       .get();
   final list = rows.map((r) => r.read<int>('tag_id')).toList();
@@ -436,15 +456,19 @@ Future<void> updateTorrentTags({
   required List<int> tagIds,
 }) async {
   final db = AppDatabase.instance;
+  final normalizedHash = normalizeInfoHash(infoHash);
   await db.transaction(() async {
     await db.customUpdate(
-      'DELETE FROM torrent_tags WHERE info_hash = ?1',
-      variables: [Variable.withString(infoHash)],
+      'DELETE FROM torrent_tags WHERE LOWER(TRIM(info_hash)) = ?1',
+      variables: [Variable.withString(normalizedHash)],
     );
-    for (final tagId in tagIds) {
+    for (final tagId in tagIds.toSet()) {
       await db.customUpdate(
-        'INSERT INTO torrent_tags (info_hash, tag_id) VALUES (?1, ?2)',
-        variables: [Variable.withString(infoHash), Variable.withInt(tagId)],
+        'INSERT OR IGNORE INTO torrent_tags (info_hash, tag_id) VALUES (?1, ?2)',
+        variables: [
+          Variable.withString(normalizedHash),
+          Variable.withInt(tagId),
+        ],
       );
     }
   });

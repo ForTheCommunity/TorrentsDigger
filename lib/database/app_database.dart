@@ -62,7 +62,7 @@ class AppDatabase extends GeneratedDatabase {
   // Latest Code => need to get that `User Version` to perform migration
   // from dart-side.
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -112,7 +112,7 @@ class AppDatabase extends GeneratedDatabase {
     return false;
   }
 
-  Future<void> _runMigrations({required int from, required to}) async {
+  Future<void> _runMigrations({required int from, required int to}) async {
     if (from < 1 && to >= 1) {
       await customStatement('''
         CREATE TABLE IF NOT EXISTS bookmarked_torrents (
@@ -186,6 +186,227 @@ class AppDatabase extends GeneratedDatabase {
       // Keep SQLite strictly for torrents, categories, and tags.
       await customStatement('DROP TABLE IF EXISTS proxy_table;');
       await customStatement('DROP TABLE IF EXISTS settings_kvs;');
+    }
+
+    if (from < 7 && to >= 7) {
+      await _normalizeAndDeduplicateInfoHashes();
+    }
+  }
+
+  /// Canonicalizes stored info hashes to lowercase (trimmed), merges any
+  /// existing case-only duplicate bookmarks without losing tags or categories,
+  /// and enforces case-insensitive uniqueness via an expression unique index.
+  Future<void> _normalizeAndDeduplicateInfoHashes() async {
+    final unnormalizedBookmarks = await customSelect(
+      '''
+      SELECT 1 FROM bookmarked_torrents
+      WHERE info_hash IS NOT NULL AND info_hash != LOWER(TRIM(info_hash))
+      LIMIT 1
+      ''',
+    ).get();
+
+    final unnormalizedTags = await customSelect(
+      '''
+      SELECT 1 FROM torrent_tags
+      WHERE info_hash != LOWER(TRIM(info_hash))
+      LIMIT 1
+      ''',
+    ).get();
+
+    if (unnormalizedBookmarks.isEmpty && unnormalizedTags.isEmpty) {
+      await customStatement('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarked_torrents_info_hash_nocase
+        ON bookmarked_torrents (LOWER(TRIM(info_hash)));
+      ''');
+      return;
+    }
+
+    await customStatement('SAVEPOINT normalize_info_hashes;');
+    try {
+      await customStatement(
+        'DROP INDEX IF EXISTS idx_bookmarked_torrents_info_hash_nocase;',
+      );
+
+      final canonicalRows = await customSelect(
+        '''
+        SELECT DISTINCT LOWER(TRIM(info_hash)) AS canonical_hash
+        FROM bookmarked_torrents
+        WHERE info_hash IS NOT NULL AND info_hash != LOWER(TRIM(info_hash))
+        ''',
+      ).get();
+
+      for (final canonicalRow in canonicalRows) {
+        final canonical = canonicalRow.read<String>('canonical_hash');
+
+        final rows = await customSelect(
+          '''
+          SELECT
+            rowid,
+            info_hash,
+            name,
+            magnet,
+            size,
+            date,
+            seeders,
+            leechers,
+            total_downloads,
+            source_url,
+            category_id
+          FROM bookmarked_torrents
+          WHERE info_hash IS NOT NULL AND LOWER(TRIM(info_hash)) = ?1
+          ORDER BY
+            CASE WHEN category_id != 0 THEN 0 ELSE 1 END ASC,
+            rowid ASC
+          ''',
+          variables: [Variable.withString(canonical)],
+        ).get();
+
+        if (rows.isEmpty) continue;
+
+        final winner = rows.first;
+        final hasCanonicalRow = rows.any(
+          (r) => r.read<String>('info_hash') == canonical,
+        );
+
+        String? bestSourceUrl = winner.readNullable<String>('source_url');
+        if (bestSourceUrl == null || bestSourceUrl.trim().isEmpty) {
+          for (final row in rows) {
+            final candidate = row.readNullable<String>('source_url');
+            if (candidate != null && candidate.trim().isNotEmpty) {
+              bestSourceUrl = candidate;
+              break;
+            }
+          }
+        }
+
+        final tagRows = await customSelect(
+          '''
+          SELECT DISTINCT tt.tag_id
+          FROM torrent_tags tt
+          INNER JOIN bookmark_tags bt ON bt.id = tt.tag_id
+          WHERE LOWER(TRIM(tt.info_hash)) = ?1
+          ''',
+          variables: [Variable.withString(canonical)],
+        ).get();
+        final mergedTagIds = tagRows.map((r) => r.read<int>('tag_id')).toList();
+
+        if (hasCanonicalRow) {
+          if (winner.read<String>('info_hash') != canonical ||
+              bestSourceUrl != winner.readNullable<String>('source_url')) {
+            await customUpdate(
+              '''
+              UPDATE bookmarked_torrents
+              SET
+                name = ?1,
+                magnet = ?2,
+                size = ?3,
+                date = ?4,
+                seeders = ?5,
+                leechers = ?6,
+                total_downloads = ?7,
+                source_url = ?8,
+                category_id = ?9
+              WHERE info_hash = ?10
+              ''',
+              variables: [
+                Variable<String>(winner.readNullable<String>('name')),
+                Variable<String>(winner.readNullable<String>('magnet')),
+                Variable<String>(winner.readNullable<String>('size')),
+                Variable<String>(winner.readNullable<String>('date')),
+                Variable<String>(winner.readNullable<String>('seeders')),
+                Variable<String>(winner.readNullable<String>('leechers')),
+                Variable<String>(
+                  winner.readNullable<String>('total_downloads'),
+                ),
+                Variable<String>(bestSourceUrl),
+                Variable.withInt(winner.read<int>('category_id')),
+                Variable.withString(canonical),
+              ],
+            );
+          }
+        } else {
+          await customUpdate(
+            '''
+            INSERT INTO bookmarked_torrents (
+              info_hash,
+              name,
+              magnet,
+              size,
+              date,
+              seeders,
+              leechers,
+              total_downloads,
+              source_url,
+              category_id
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            ''',
+            variables: [
+              Variable.withString(canonical),
+              Variable<String>(winner.readNullable<String>('name')),
+              Variable<String>(winner.readNullable<String>('magnet')),
+              Variable<String>(winner.readNullable<String>('size')),
+              Variable<String>(winner.readNullable<String>('date')),
+              Variable<String>(winner.readNullable<String>('seeders')),
+              Variable<String>(winner.readNullable<String>('leechers')),
+              Variable<String>(winner.readNullable<String>('total_downloads')),
+              Variable<String>(bestSourceUrl),
+              Variable.withInt(winner.read<int>('category_id')),
+            ],
+          );
+        }
+
+        for (final tagId in mergedTagIds) {
+          await customUpdate(
+            'INSERT OR IGNORE INTO torrent_tags (info_hash, tag_id) VALUES (?1, ?2)',
+            variables: [Variable.withString(canonical), Variable.withInt(tagId)],
+          );
+        }
+
+        await customUpdate(
+          '''
+          DELETE FROM torrent_tags
+          WHERE info_hash != ?1 AND LOWER(TRIM(info_hash)) = ?1
+          ''',
+          variables: [Variable.withString(canonical)],
+        );
+
+        await customUpdate(
+          '''
+          DELETE FROM bookmarked_torrents
+          WHERE info_hash != ?1 AND LOWER(TRIM(info_hash)) = ?1
+          ''',
+          variables: [Variable.withString(canonical)],
+        );
+      }
+
+      // Normalize any stray unnormalized tag rows whose parent bookmark is
+      // already lowercase, and drop orphaned non-canonical tag rows.
+      await customUpdate('''
+        INSERT OR IGNORE INTO torrent_tags (info_hash, tag_id)
+        SELECT LOWER(TRIM(tt.info_hash)), tt.tag_id
+        FROM torrent_tags tt
+        INNER JOIN bookmarked_torrents b
+          ON b.info_hash = LOWER(TRIM(tt.info_hash))
+        INNER JOIN bookmark_tags bt
+          ON bt.id = tt.tag_id
+        WHERE tt.info_hash != LOWER(TRIM(tt.info_hash))
+      ''');
+
+      await customUpdate('''
+        DELETE FROM torrent_tags
+        WHERE info_hash != LOWER(TRIM(info_hash))
+      ''');
+
+      await customStatement('''
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarked_torrents_info_hash_nocase
+        ON bookmarked_torrents (LOWER(TRIM(info_hash)));
+      ''');
+
+      await customStatement('RELEASE SAVEPOINT normalize_info_hashes;');
+    } catch (_) {
+      await customStatement('ROLLBACK TO SAVEPOINT normalize_info_hashes;');
+      await customStatement('RELEASE SAVEPOINT normalize_info_hashes;');
+      rethrow;
     }
   }
 }

@@ -7,6 +7,7 @@ import 'package:torrents_digger/blocs/bookmark_blocs/tags_bloc/tags_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 import 'package:torrents_digger/themes/app_theme.dart';
 import 'package:torrents_digger/ui/widgets/chip_grid_widgets.dart';
 import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
@@ -98,7 +99,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
   }
 
   void _updateMagnetLinkFromHash(String hash) {
-    final cleanHash = hash.trim();
+    final cleanHash = normalizeInfoHash(hash);
     if (cleanHash.isEmpty) {
       _magnetController.text = '';
     } else {
@@ -113,17 +114,17 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
   }
 
   bool _isHashInDatabase(String hash) {
-    final clean = hash.trim().toLowerCase();
+    final clean = normalizeInfoHash(hash);
     if (clean.isEmpty) return false;
     final state = context.read<BookmarkedIhBloc>().state;
     return state.maybeWhen(
-      loaded: (hashes) => hashes.any((h) => h.trim().toLowerCase() == clean),
+      loaded: (hashes) => hashes.any((h) => normalizeInfoHash(h) == clean),
       orElse: () => false,
     );
   }
 
   Future<bool> _isInfoHashAlreadyInDatabase(String infoHash) async {
-    final clean = infoHash.trim().toLowerCase();
+    final clean = normalizeInfoHash(infoHash);
     if (clean.isEmpty) return false;
 
     // 1. Check in-memory state
@@ -132,7 +133,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
     // 2. Direct database query check
     try {
       final dbHashes = await getAllInfoHashes();
-      return dbHashes.any((h) => h.trim().toLowerCase() == clean);
+      return dbHashes.any((h) => normalizeInfoHash(h) == clean);
     } catch (_) {
       return false;
     }
@@ -167,7 +168,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
         );
       }
 
-      final hash = hashMatch.group(1)!;
+      final hash = normalizeInfoHash(hashMatch.group(1)!);
       if (!_isValidInfoHash(hash)) {
         return (
           success: false,
@@ -215,9 +216,10 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
         }
       }
     } else if (_isValidInfoHash(trimmed)) {
-      extractedHash = trimmed;
-      _infoHashController.text = trimmed;
-      _updateMagnetLinkFromHash(trimmed);
+      final normalized = normalizeInfoHash(trimmed);
+      extractedHash = normalized;
+      _infoHashController.text = normalized;
+      _updateMagnetLinkFromHash(normalized);
     } else {
       return (
         success: false,
@@ -335,7 +337,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
       setState(() => _isSaving = true);
       try {
         final name = _nameController.text.trim();
-        final hash = _infoHashController.text.trim();
+        final hash = normalizeInfoHash(_infoHashController.text);
 
         // Prevent duplicate bookmark insertion
         final alreadyExists = await _isInfoHashAlreadyInDatabase(hash);
@@ -913,10 +915,13 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
             final text = data?.text?.trim();
             if (text != null && text.isNotEmpty) {
               if (_isValidInfoHash(text)) {
-                final alreadyExists = await _isInfoHashAlreadyInDatabase(text);
+                final normalized = normalizeInfoHash(text);
+                final alreadyExists = await _isInfoHashAlreadyInDatabase(
+                  normalized,
+                );
                 setState(() {
-                  _infoHashController.text = text;
-                  _updateMagnetLinkFromHash(text);
+                  _infoHashController.text = normalized;
+                  _updateMagnetLinkFromHash(normalized);
                 });
                 if (alreadyExists) {
                   createSnackBar(
@@ -979,7 +984,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
           caseSensitive: false,
         ).firstMatch(val);
         if (match != null) {
-          _infoHashController.text = match.group(1)!;
+          _infoHashController.text = normalizeInfoHash(match.group(1)!);
         }
       },
       validator: (val) {
@@ -1432,7 +1437,7 @@ class _AddTorrentScreenState extends State<AddTorrentScreen> {
         : _nameController.text.trim();
     final hash = _infoHashController.text.trim().isEmpty
         ? '0000000000000000000000000000000000000000'
-        : _infoHashController.text.trim();
+        : normalizeInfoHash(_infoHashController.text);
     final magnet = _magnetController.text.trim().isEmpty
         ? 'magnet:?xt=urn:btih:$hash'
         : _magnetController.text.trim();

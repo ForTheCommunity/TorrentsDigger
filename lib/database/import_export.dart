@@ -3,19 +3,20 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:torrents_digger/database/app_database.dart';
 import 'package:torrents_digger/database/initialize.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 const String databaseFileName = "torrents_digger.database";
 
-Future<void> importDatabase() async {
+Future<bool> importDatabase() async {
   try {
     PlatformFile? file = await FilePicker.pickFile(
       dialogTitle: "Import Database",
     );
 
     if (file == null) {
-      return; // User canceled
+      return false; // User canceled
     }
 
     String importedFileName = file.name;
@@ -29,22 +30,30 @@ Future<void> importDatabase() async {
       // Reading database file
       Uint8List databaseFileData = await file.readAsBytes();
 
-      // Writing file to internal scoped storage
-      await databaseFile.writeAsBytes(databaseFileData);
+      // Close active SQLite handle before overwriting the database file
+      await AppDatabase.closeCurrent();
+      try {
+        // Writing file to internal scoped storage
+        await databaseFile.writeAsBytes(databaseFileData);
+      } finally {
+        // Reopen and migrate (including normalizing/deduplicating info hashes).
+        await tryMigrateDatabase2Latest();
+      }
       createSnackBar(message: "Database imported...", duration: 2);
-      // try migration if db is old.
-      await tryMigrateDatabase2Latest();
+      return true;
     } else {
       createSnackBar(
         message: "Invalid File Picked.\nPick a Valid Database File.",
         duration: 5,
       );
+      return false;
     }
   } catch (e) {
     createSnackBar(
       message: "Unable to Import Database.\nError: ${e.toString()}",
       duration: 5,
     );
+    return false;
   }
 }
 

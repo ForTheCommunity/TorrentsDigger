@@ -12,6 +12,7 @@ import 'package:torrents_digger/blocs/default_trackers_bloc/default_trackers_blo
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 import 'package:torrents_digger/themes/app_theme.dart';
 import 'package:torrents_digger/ui/widgets/chip_grid_widgets.dart';
 import 'package:torrents_digger/ui/widgets/launch_url.dart';
@@ -204,7 +205,9 @@ class TorrentCard extends StatelessWidget {
                     bool isBookmarked = false;
                     state.whenOrNull(
                       loaded: (infoHashes) {
-                        isBookmarked = infoHashes.contains(torrent.infoHash);
+                        isBookmarked = infoHashes.contains(
+                          normalizeInfoHash(torrent.infoHash),
+                        );
                       },
                     );
 
@@ -291,7 +294,9 @@ class TorrentCard extends StatelessWidget {
                                   onPressed: () {
                                     _tagPickerDialog(
                                       context,
-                                      infoHash: torrent.infoHash,
+                                      infoHash: normalizeInfoHash(
+                                        torrent.infoHash,
+                                      ),
                                     );
                                   },
                                 )
@@ -709,7 +714,7 @@ class TorrentCard extends StatelessWidget {
 
                 context.read<BookmarkBloc>().add(
                   BookmarkEvent.updateBookmark(
-                    infoHash: torrent.infoHash,
+                    infoHash: normalizeInfoHash(torrent.infoHash),
                     categoryId: category.id,
                     currenltyViewingCategoryID: currentlyViewingCategoryID,
                   ),
@@ -733,7 +738,9 @@ class TorrentCard extends StatelessWidget {
                   const BookmarksStatsEvent.load(),
                 );
                 context.read<BookmarkedIhBloc>().add(
-                  BookmarkedIhEvent.addInfoHash(infoHash: torrent.infoHash),
+                  BookmarkedIhEvent.addInfoHash(
+                    infoHash: normalizeInfoHash(torrent.infoHash),
+                  ),
                 );
                 createSnackBar(
                   message: 'Bookmarked under "${category.name}"',
@@ -1362,7 +1369,9 @@ class TorrentCard extends StatelessWidget {
         final colors = context.appColors;
 
         void onChangeCategory() async {
-          var catID = await getCategoryID(infoHash: torrent.infoHash);
+          var catID = await getCategoryID(
+            infoHash: normalizeInfoHash(torrent.infoHash),
+          );
 
           if (!dialogContext.mounted) return;
 
@@ -1375,14 +1384,15 @@ class TorrentCard extends StatelessWidget {
         }
 
         void onRemoveBookmark() {
+          final normalizedHash = normalizeInfoHash(torrent.infoHash);
           context.read<BookmarkBloc>().add(
-            BookmarkEvent.removeBookmark(infoHash: torrent.infoHash),
+            BookmarkEvent.removeBookmark(infoHash: normalizedHash),
           );
           context.read<BookmarksStatsBloc>().add(
             const BookmarksStatsEvent.load(),
           );
           context.read<BookmarkedIhBloc>().add(
-            BookmarkedIhEvent.removeInfoHash(infoHash: torrent.infoHash),
+            BookmarkedIhEvent.removeInfoHash(infoHash: normalizedHash),
           );
           createSnackBar(message: 'Bookmark Removed', duration: 1);
           Navigator.pop(dialogContext);

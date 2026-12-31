@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 import 'package:torrents_digger/ui/widgets/torrent_card.dart';
 
 class ExpandableTorrentCard extends StatefulWidget {
@@ -107,8 +108,9 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
   }
 
   Widget _buildExpandedView() {
+    final normalizedHash = normalizeInfoHash(widget.torrent.infoHash);
     final cardWidget = Padding(
-      key: ValueKey('expanded_${widget.torrent.infoHash}'),
+      key: ValueKey('expanded_$normalizedHash'),
       padding: const EdgeInsets.symmetric(horizontal: 4.0),
       child: TorrentCard(torrent: widget.torrent),
     );
@@ -119,7 +121,7 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
 
     // Tap on card area collapses back to row
     return GestureDetector(
-      key: ValueKey('expanded_tap_${widget.torrent.infoHash}'),
+      key: ValueKey('expanded_tap_$normalizedHash'),
       behavior: HitTestBehavior.opaque,
       onTap: () {
         setState(() {
@@ -131,6 +133,7 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
   }
 
   Widget _buildCompactRow(dynamic colors, bool disableAnimations) {
+    final normalizedHash = normalizeInfoHash(widget.torrent.infoHash);
     final accentColor = colors.aboutDialogIconColor;
     final hoverDuration = disableAnimations
         ? Duration.zero
@@ -138,7 +141,7 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
 
     // Clean, modern Compact Row View: clicks expand into full card
     return MouseRegion(
-      key: ValueKey('compact_${widget.torrent.infoHash}'),
+      key: ValueKey('compact_$normalizedHash'),
       onEnter: (_) => setState(() => _isCompactHovered = true),
       onExit: (_) => setState(() => _isCompactHovered = false),
       child: AnimatedContainer(
@@ -180,7 +183,7 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
                     builder: (context, state) {
                       final bool isBookmarked = state.maybeWhen(
                         loaded: (infoHashes) =>
-                            infoHashes.contains(widget.torrent.infoHash),
+                            infoHashes.contains(normalizedHash),
                         orElse: () => false,
                       );
 

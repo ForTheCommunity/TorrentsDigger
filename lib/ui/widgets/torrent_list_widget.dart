@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:torrents_digger/configs/extensions.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 import 'package:torrents_digger/ui/widgets/expandable_torrent_card.dart';
 
 class TorrentListWidget extends StatefulWidget {
@@ -25,6 +26,14 @@ class _TorrentListWidgetState extends State<TorrentListWidget> {
   Widget build(BuildContext context) {
     if (widget.torrents.isEmpty) {
       return const SizedBox.shrink();
+    }
+
+    final seenHashes = <String, int>{};
+    final itemKeys = <String>[];
+    for (final torrent in widget.torrents) {
+      final hash = normalizeInfoHash(torrent.infoHash);
+      final occurrence = seenHashes.update(hash, (v) => v + 1, ifAbsent: () => 0);
+      itemKeys.add(occurrence == 0 && hash.isNotEmpty ? hash : '${hash}_$occurrence');
     }
 
     return Column(
@@ -69,7 +78,7 @@ class _TorrentListWidgetState extends State<TorrentListWidget> {
           itemBuilder: (context, index) {
             final torrent = widget.torrents[index];
             return ExpandableTorrentCard(
-              key: ValueKey(torrent.infoHash),
+              key: ValueKey(itemKeys[index]),
               torrent: torrent,
               forceExpanded: _allCardsView,
             );

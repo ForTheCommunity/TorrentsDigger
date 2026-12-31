@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'tags_event.dart';
@@ -77,7 +78,7 @@ class TagsBloc extends Bloc<TagsEvent, TagsState> {
   Future<void> _updateTags(_UpdateTags event, Emitter<TagsState> emit) async {
     try {
       await updateTorrentTags(
-        infoHash: event.infoHash,
+        infoHash: normalizeInfoHash(event.infoHash),
         tagIds: event.selectedTagIds,
       );
       createSnackBar(message: "Tag Updated...", duration: 1);

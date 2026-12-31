@@ -1,22 +1,23 @@
+String normalizeInfoHash(String infoHash) => infoHash.trim().toLowerCase();
+
 String prepareInfoHash(String input) {
-  const magnetPrefix = 'magnet:?xt=urn:btih:';
   final trimmed = input.trim();
-  if (trimmed.toLowerCase().startsWith(magnetPrefix)) {
-    final infoHashStart = trimmed.substring(magnetPrefix.length);
-    final ampIndex = infoHashStart.indexOf('&');
-    if (ampIndex != -1) {
-      return infoHashStart.substring(0, ampIndex).toLowerCase();
-    } else {
-      if (infoHashStart.length == 40 || infoHashStart.length == 32) {
-        return infoHashStart.toLowerCase();
-      } else {
-        throw Exception(
-          'prepare_info_hash: unable to extract info_hash from magnet link which has no display name & trackers...',
-        );
+  if (trimmed.toLowerCase().startsWith('magnet:?')) {
+    final match = RegExp(
+      r'(?:^|[?&])xt=urn:btih:([^&#]+)',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (match != null) {
+      final extracted = normalizeInfoHash(match.group(1)!);
+      if (extracted.length == 40 || extracted.length == 32) {
+        return extracted;
       }
     }
+    throw Exception(
+      'prepare_info_hash: unable to extract info_hash from magnet link...',
+    );
   } else if (trimmed.length == 40 || trimmed.length == 32) {
-    return trimmed.toLowerCase();
+    return normalizeInfoHash(trimmed);
   } else {
     throw Exception(
       'prepare_info_hash: Input is neither magnet_link nor info_hash !!!',

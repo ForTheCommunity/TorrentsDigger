@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:torrents_digger/database/bookmarks.dart';
 import 'package:torrents_digger/models/models.dart';
+import 'package:torrents_digger/sources/info_hash.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
 part 'bookmark_event.dart';
@@ -71,7 +72,7 @@ class BookmarkBloc extends Bloc<BookmarkEvent, BookmarkState> {
     Emitter<BookmarkState> emit,
   ) async {
     try {
-      await removeABookmark(infoHash: event.infoHash);
+      await removeABookmark(infoHash: normalizeInfoHash(event.infoHash));
       // Reloading bookmarks to reflect the change
       add(
         BookmarkEvent.loadBookmarks(
@@ -90,7 +91,7 @@ class BookmarkBloc extends Bloc<BookmarkEvent, BookmarkState> {
   ) async {
     try {
       await changeBookmarkCategory(
-        infoHash: event.infoHash,
+        infoHash: normalizeInfoHash(event.infoHash),
         categoryId: event.categoryId,
       );
       // Reloading bookmarks to reflect the change
@@ -168,7 +169,9 @@ class BookmarkedIhBloc extends Bloc<BookmarkedIhEvent, BookmarkedIhState> {
     Emitter<BookmarkedIhState> emit,
   ) async {
     try {
-      Set<String> allInfoHashes = await getAllInfoHashes();
+      Set<String> allInfoHashes = (await getAllInfoHashes())
+          .map(normalizeInfoHash)
+          .toSet();
       emit(BookmarkedIhState.loaded(infoHashes: allInfoHashes));
     } catch (e) {
       createSnackBar(message: "Error : ${e.toString()}", duration: 10);
@@ -178,7 +181,8 @@ class BookmarkedIhBloc extends Bloc<BookmarkedIhEvent, BookmarkedIhState> {
   void _addInfoHash(_AddInfoHash event, Emitter<BookmarkedIhState> emit) {
     state.whenOrNull(
       loaded: (infoHashes) {
-        final newHashes = Set<String>.from(infoHashes)..add(event.infoHash);
+        final newHashes = Set<String>.from(infoHashes)
+          ..add(normalizeInfoHash(event.infoHash));
         emit(BookmarkedIhState.loaded(infoHashes: newHashes));
       },
     );
@@ -187,7 +191,8 @@ class BookmarkedIhBloc extends Bloc<BookmarkedIhEvent, BookmarkedIhState> {
   void _removeInfoHash(_RemoveInfoHash event, Emitter<BookmarkedIhState> emit) {
     state.whenOrNull(
       loaded: (infoHashes) {
-        final newHashes = Set<String>.from(infoHashes)..remove(event.infoHash);
+        final newHashes = Set<String>.from(infoHashes)
+          ..remove(normalizeInfoHash(event.infoHash));
         emit(BookmarkedIhState.loaded(infoHashes: newHashes));
       },
     );

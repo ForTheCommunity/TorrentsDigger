@@ -446,12 +446,18 @@ class JsExtensionRuntime {
     for (final item in rawTorrents) {
       if (item is! Map) continue;
       final magnet = item['magnet']?.toString() ?? '';
-      var infoHash = item['infoHash']?.toString().trim() ?? '';
+      var infoHash = normalizeInfoHash(item['infoHash']?.toString() ?? '');
+      if (infoHash.startsWith('magnet:?')) {
+        try {
+          infoHash = prepareInfoHash(infoHash);
+        } catch (_) {}
+      }
       if (infoHash.isEmpty && magnet.isNotEmpty) {
         try {
           infoHash = prepareInfoHash(magnet);
         } catch (_) {}
       }
+      infoHash = normalizeInfoHash(infoHash);
       final sourceUrl = item['sourceUrl']?.toString().trim();
 
       torrents.add(
