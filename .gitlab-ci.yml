@@ -24,6 +24,9 @@ variables:
 build_android:
   stage: build
   image: $FLUTTER_IMAGE
+  tags:
+    - saas-linux-large-amd64
+  timeout: 2h
   extends: .build_rules
   script:
     - set -euo pipefail
@@ -68,6 +71,9 @@ build_android:
 build_linux:
   stage: build
   image: $FLUTTER_IMAGE
+  tags:
+    - saas-linux-large-amd64
+  timeout: 2h
   extends: .build_rules
   script:
     - set -euo pipefail
@@ -106,6 +112,9 @@ build_linux:
 build_flatpak:
   stage: build
   image: ubuntu:latest
+  tags:
+    - saas-linux-large-amd64
+  timeout: 2h
   extends: .build_rules
   variables:
     DEBIAN_FRONTEND: noninteractive
@@ -138,10 +147,14 @@ build_windows:
   stage: build
   tags:
     - saas-windows-medium-amd64
+  timeout: 2h
   extends: .build_rules
   script:
     - $ErrorActionPreference = "Stop"
     - New-Item -ItemType Directory -Force -Path releases | Out-Null
+    # Disable Windows Defender scanning on build & Flutter/Pub dirs
+    - try { Add-MpPreference -ExclusionPath $env:CI_PROJECT_DIR, "C:\flutter", "$env:LOCALAPPDATA\Pub" -ErrorAction SilentlyContinue } catch {}
+    - try { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue } catch {}
 
     # Install Inno Setup and exact Flutter version
     - choco install innosetup --confirm --no-progress
