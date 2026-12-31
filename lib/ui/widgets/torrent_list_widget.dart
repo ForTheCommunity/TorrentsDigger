@@ -71,19 +71,12 @@ class _TorrentListWidgetState extends State<TorrentListWidget> {
               ],
             ),
           ),
-        ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: widget.torrents.length,
-          itemBuilder: (context, index) {
-            final torrent = widget.torrents[index];
-            return ExpandableTorrentCard(
-              key: ValueKey(itemKeys[index]),
-              torrent: torrent,
-              forceExpanded: _allCardsView,
-            );
-          },
-        ),
+        for (int index = 0; index < widget.torrents.length; index++)
+          ExpandableTorrentCard(
+            key: ValueKey(itemKeys[index]),
+            torrent: widget.torrents[index],
+            forceExpanded: _allCardsView,
+          ),
       ],
     );
   }

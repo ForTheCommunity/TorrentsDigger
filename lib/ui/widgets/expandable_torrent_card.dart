@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:torrents_digger/blocs/bookmark_blocs/bookmark_bloc/bookmark_bloc.dart';
@@ -20,41 +23,204 @@ class ExpandableTorrentCard extends StatefulWidget {
   State<ExpandableTorrentCard> createState() => _ExpandableTorrentCardState();
 }
 
-class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
+class _ExpandableTorrentCardState extends State<ExpandableTorrentCard>
+    with SingleTickerProviderStateMixin {
   static const double _dockClearance = 96.0;
+  static const double _defaultBottomClearance = 16.0;
+  static const Duration _expandDuration = Duration(milliseconds: 260);
+  static const Duration _maxTrackDuration = Duration(milliseconds: 420);
+
   bool _isManuallyExpanded = false;
   bool _isCompactHovered = false;
 
+  Ticker? _expandScrollTicker;
+  Duration? _lastTickElapsed;
+  double? _lastProgrammaticPixels;
+  bool _awaitingSizeEnd = false;
+
+  @override
+  void dispose() {
+    _stopExpandScrollTracking();
+    _expandScrollTicker?.dispose();
+    _expandScrollTicker = null;
+    super.dispose();
+  }
+
+  ScrollableState? _findVerticalScrollable(BuildContext context) {
+    ScrollableState? candidate = Scrollable.maybeOf(context);
+    while (candidate != null) {
+      final isVertical =
+          candidate.widget.axisDirection == AxisDirection.down ||
+          candidate.widget.axisDirection == AxisDirection.up;
+      final isScrollable =
+          candidate.widget.physics is! NeverScrollableScrollPhysics &&
+          candidate.position.physics is! NeverScrollableScrollPhysics;
+      if (isVertical && isScrollable) {
+        return candidate;
+      }
+      candidate = candidate.context.findAncestorStateOfType<ScrollableState>();
+    }
+    return null;
+  }
+
+  double? _computeScrollTarget(ScrollableState scrollable) {
+    final box = context.findRenderObject() as RenderBox?;
+    final scrollBox = scrollable.context.findRenderObject() as RenderBox?;
+    if (box == null ||
+        scrollBox == null ||
+        !box.hasSize ||
+        !scrollBox.hasSize) {
+      return null;
+    }
+
+    final hasDock =
+        Scaffold.maybeOf(context)?.hasFloatingActionButton ?? false;
+    final bottomClearance = hasDock ? _dockClearance : _defaultBottomClearance;
+
+    final viewportTop = scrollBox.localToGlobal(Offset.zero).dy;
+    final viewportBottom = scrollBox
+        .localToGlobal(Offset(0, scrollBox.size.height))
+        .dy;
+    final visibleBottom = viewportBottom - bottomClearance;
+
+    final cardTop = box.localToGlobal(Offset.zero).dy;
+    final cardBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+
+    if (cardBottom <= visibleBottom) {
+      return null;
+    }
+
+    final rawDelta = cardBottom - visibleBottom;
+    final maxDeltaKeepingTopVisible = (cardTop - (viewportTop + 8.0)).clamp(
+      0.0,
+      double.infinity,
+    );
+    final delta = rawDelta.clamp(0.0, maxDeltaKeepingTopVisible);
+    if (delta <= 0.5) {
+      return null;
+    }
+
+    final pos = scrollable.position;
+    final target = (pos.pixels + delta).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
+    return target > pos.pixels + 0.5 ? target : null;
+  }
+
+  void _scrollIntoViewOnce({required bool animate}) {
+    if (!mounted || !_isManuallyExpanded) return;
+    final scrollable = _findVerticalScrollable(context);
+    if (scrollable == null) return;
+    final target = _computeScrollTarget(scrollable);
+    if (target == null) return;
+
+    final pos = scrollable.position;
+    if (!animate) {
+      pos.jumpTo(target);
+      return;
+    }
+    pos.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _startExpandScrollTracking() {
+    _stopExpandScrollTracking();
+    _awaitingSizeEnd = true;
+    _lastTickElapsed = null;
+    _lastProgrammaticPixels = null;
+    _expandScrollTicker ??= createTicker(_onExpandScrollTick);
+    _expandScrollTicker!.start();
+  }
+
+  void _stopExpandScrollTracking() {
+    _awaitingSizeEnd = false;
+    _lastTickElapsed = null;
+    _lastProgrammaticPixels = null;
+    _expandScrollTicker?.stop();
+  }
+
+  void _onExpandScrollTick(Duration elapsed) {
+    if (!mounted || !_isManuallyExpanded || !_awaitingSizeEnd) {
+      _stopExpandScrollTracking();
+      return;
+    }
+
+    if (elapsed >= _maxTrackDuration) {
+      _stopExpandScrollTracking();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollIntoViewOnce(animate: true);
+      });
+      return;
+    }
+
+    final scrollable = _findVerticalScrollable(context);
+    if (scrollable == null) {
+      _stopExpandScrollTracking();
+      return;
+    }
+
+    final pos = scrollable.position;
+    // Stop immediately if the user starts manually dragging/flinging.
+    if (pos.isScrollingNotifier.value ||
+        (_lastProgrammaticPixels != null &&
+            (pos.pixels - _lastProgrammaticPixels!).abs() > 1.5)) {
+      _stopExpandScrollTracking();
+      return;
+    }
+
+    final dtSeconds = _lastTickElapsed == null
+        ? 0.016
+        : (elapsed - _lastTickElapsed!).inMicroseconds / 1000000.0;
+    _lastTickElapsed = elapsed;
+
+    final target = _computeScrollTarget(scrollable);
+    if (target == null) return;
+
+    final remaining = target - pos.pixels;
+    final double nextPixels;
+    if (remaining <= 0.75) {
+      nextPixels = target;
+    } else {
+      final alpha = 1.0 - math.exp(-dtSeconds.clamp(0.001, 0.05) * 18.0);
+      nextPixels = (pos.pixels + remaining * alpha).clamp(
+        pos.minScrollExtent,
+        target,
+      );
+    }
+
+    if (nextPixels > pos.pixels) {
+      pos.jumpTo(nextPixels);
+      _lastProgrammaticPixels = pos.pixels;
+    }
+  }
+
+  void _onSizeAnimationEnd() {
+    if (!_awaitingSizeEnd || !_isManuallyExpanded) return;
+    _stopExpandScrollTracking();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollIntoViewOnce(animate: true);
+    });
+  }
+
   void _expand() {
     setState(() => _isManuallyExpanded = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final box = context.findRenderObject() as RenderBox?;
-      final scrollable = Scrollable.maybeOf(context);
-      if (box == null || scrollable == null || !box.hasSize) return;
-      final scrollBox = scrollable.context.findRenderObject() as RenderBox?;
-      if (scrollBox == null || !scrollBox.hasSize) return;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollIntoViewOnce(animate: false);
+      });
+      return;
+    }
+    _startExpandScrollTracking();
+  }
 
-      final cardBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-      final visibleBottom =
-          scrollBox.localToGlobal(Offset(0, scrollBox.size.height)).dy -
-          _dockClearance;
-
-      if (cardBottom > visibleBottom) {
-        final pos = scrollable.position;
-        final target = (pos.pixels + (cardBottom - visibleBottom)).clamp(
-          pos.minScrollExtent,
-          pos.maxScrollExtent,
-        );
-        if (target > pos.pixels) {
-          pos.animateTo(
-            target,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-          );
-        }
-      }
-    });
+  void _collapse() {
+    _stopExpandScrollTracking();
+    setState(() => _isManuallyExpanded = false);
   }
 
   @override
@@ -68,11 +234,10 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
         : _buildCompactRow(colors, disableAnimations);
 
     return AnimatedSize(
-      duration: disableAnimations
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
+      duration: disableAnimations ? Duration.zero : _expandDuration,
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
+      onEnd: _onSizeAnimationEnd,
       child: AnimatedSwitcher(
         duration: disableAnimations
             ? Duration.zero
@@ -123,11 +288,7 @@ class _ExpandableTorrentCardState extends State<ExpandableTorrentCard> {
     return GestureDetector(
       key: ValueKey('expanded_tap_$normalizedHash'),
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        setState(() {
-          _isManuallyExpanded = false;
-        });
-      },
+      onTap: _collapse,
       child: cardWidget,
     );
   }
