@@ -7,7 +7,7 @@ import 'package:torrents_digger/ui/widgets/circular_progress_bar_widget.dart';
 import 'package:torrents_digger/ui/widgets/launch_url.dart';
 import 'package:torrents_digger/ui/widgets/scaffold_messenger.dart';
 
-const String kAppFallbackVersion = 'v1.3.1+31';
+const String kAppFallbackVersion = 'v1.3.2+32';
 
 const String _kGitLabTagsApiUrl =
     'https://gitlab.com/api/v4/projects/73090806/repository/tags';
