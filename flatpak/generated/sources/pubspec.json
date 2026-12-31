@@ -658,6 +658,19 @@
         "dest-filename": "freezed_annotation-3.1.0.sha256"
     },
     {
+        "type": "git",
+        "url": "https://gitlab.com/ForTheCommunity/ftc_updates.git",
+        "commit": "6848ee1251c16c07ab026e723ed39a36102d8919",
+        "dest": ".pub-cache/git/ftc_updates-6848ee1251c16c07ab026e723ed39a36102d8919"
+    },
+    {
+        "type": "shell",
+        "commands": [
+            "mkdir -p .pub-cache/git/cache/ftc_updates-7425600a519b691c9b610029c393c1ee2f140e70",
+            "cp -rf .pub-cache/git/ftc_updates-6848ee1251c16c07ab026e723ed39a36102d8919/.git/* .pub-cache/git/cache/ftc_updates-7425600a519b691c9b610029c393c1ee2f140e70"
+        ]
+    },
+    {
         "type": "archive",
         "archive-type": "tar-gzip",
         "url": "https://pub.dev/api/archives/glob-2.2.0.tar.gz",
